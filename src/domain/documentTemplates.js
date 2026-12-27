@@ -1,3 +1,5 @@
+import { todayKey } from '../utils/date.js';
+
 export const DOCUMENT_FAMILIES = {
   PSYCHOLOGICAL: 'psychological',
   ADMINISTRATIVE: 'administrative'
@@ -260,7 +262,7 @@ const requiredFor = (field, values) => {
 };
 
 export const initialDocumentValues = (template, context = {}) => {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayKey();
 
   return Object.fromEntries(
     template.fields.map((field) => {

@@ -37,6 +37,10 @@ export const toDateInputValue = (value) => {
   return year + '-' + month + '-' + day;
 };
 
+// Data de hoje no fuso do dispositivo. toISOString() devolve a data em UTC e
+// adianta um dia à noite nos fusos brasileiros.
+export const todayKey = () => toDateInputValue(new Date());
+
 export const formatDatePtBr = (value, fallback = 'Não informado') => {
   const date = parseDateValue(value);
   return date ? date.toLocaleDateString('pt-BR') : fallback;

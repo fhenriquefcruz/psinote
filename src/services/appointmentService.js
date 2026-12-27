@@ -43,6 +43,12 @@ const getOwnedAppointmentSnapshot = async (appointmentId, psychologistId) => {
   return { appointmentRef, snapshot, data };
 };
 
+/** @returns {Promise<Record<string, any> | null>} */
+export const getAppointmentById = async (appointmentId, psychologistId) => {
+  const { data } = await getOwnedAppointmentSnapshot(appointmentId, psychologistId);
+  return data ? { id: appointmentId, ...data } : null;
+};
+
 const makeSeriesId = () => {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
   return 'series-' + Date.now() + '-' + Math.random().toString(36).slice(2);
@@ -215,6 +221,14 @@ export const updateAppointmentStatus = async (
 
   return true;
 };
+
+// Registra que a mensagem foi aberta no WhatsApp. O envio acontece fora do app.
+export const markReminderOpened = async (appointmentId, psychologistId) =>
+  updateDoc(doc(db, COLLECTION, appointmentId), {
+    reminderOpenedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    updatedBy: psychologistId
+  });
 
 export const updateAppointment = async (
   appointmentId,
