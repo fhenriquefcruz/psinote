@@ -34,7 +34,10 @@
 .rangeLabel {
   margin-left: var(--space-2);
   color: var(--text-primary);
-  text-transform: capitalize;
+}
+
+.rangeLabel::first-letter {
+  text-transform: uppercase;
 }
 
 .viewSwitch {
@@ -432,6 +435,32 @@
   gap: var(--space-2);
   flex-wrap: wrap;
   padding-top: var(--space-2);
+}
+
+@media (min-width: 901px) {
+  .headerActions {
+    flex: none;
+  }
+}
+
+.reminderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-color);
+}
+
+.reminderRow > div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.reminderRow span,
+.noPhone {
+  color: var(--text-muted);
+  font-size: 0.8rem;
 }
 
 @media (max-width: 900px) {

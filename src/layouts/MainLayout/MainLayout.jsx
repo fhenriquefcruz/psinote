@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from '../../components/navigation/Sidebar/Sidebar';
 import Header from '../../components/navigation/Header/Header';
@@ -15,7 +15,9 @@ export default function MainLayout() {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <Header onMenuClick={toggleSidebar} />
         <div style={{ flex: 1, overflowY: 'auto', padding: '1.5rem', background: 'var(--bg-secondary)' }}>
-          <Outlet />
+          <Suspense fallback={<div className="page-shell">Carregando...</div>}>
+            <Outlet />
+          </Suspense>
         </div>
       </div>
     </div>

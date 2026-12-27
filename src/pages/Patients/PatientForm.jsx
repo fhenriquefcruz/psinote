@@ -1,9 +1,29 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { useAuth } from '../../hooks/useAuth';
-import { createPatient, updatePatient, getPatientById } from '../../services/patientService';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import Tooltip from '../../components/common/Tooltip/Tooltip';
+import { FormField } from '../../components/common/Dialog/Dialog';
+import { formatCpf, isValidCpf } from '../../domain/cpf';
+import { centsToInput, formatCents, parseMoneyToCents } from '../../domain/money';
+import { isMinor } from '../../domain/people';
+import { normalizeBrazilPhone } from '../../domain/whatsapp';
+import { useAuth } from '../../hooks/useAuth';
+import { createPatient, getPatientById, updatePatient } from '../../services/patientService';
+import { todayKey } from '../../utils/date';
+import styles from './PatientForm.module.css';
+
+const TEXT_FIELDS = [
+  'name',
+  'whatsapp',
+  'email',
+  'cpf',
+  'birthDate',
+  'gender',
+  'maritalStatus',
+  'profession',
+  'address',
+  'emergencyContact',
+  'observations'
+];
 
 const EMPTY_ANAMNESIS = {
   chiefComplaint: '',
@@ -14,209 +34,289 @@ const EMPTY_ANAMNESIS = {
   initialObservations: ''
 };
 
+const EMPTY_GUARDIAN = { name: '', relationship: '', cpf: '', phone: '' };
+
+/** @returns {Record<string, any>} */
+const toForm = (/** @type {Record<string, any>} */ data = {}) => ({
+  ...Object.fromEntries(TEXT_FIELDS.map((field) => [field, data[field] || ''])),
+  fee: data.feeCents === 0 ? '0' : centsToInput(data.feeCents),
+  guardian: { ...EMPTY_GUARDIAN, ...(data.guardian || {}) },
+  anamnesis: { ...EMPTY_ANAMNESIS, ...(data.anamnesis || {}) }
+});
+
+const validate = (form, needsGuardian) => {
+  /** @type {Record<string, string>} */
+  const errors = {};
+
+  if (!form.name.trim()) errors.name = 'Informe o nome.';
+  if (!form.birthDate) errors.birthDate = 'Informe a data de nascimento.';
+  else if (form.birthDate > todayKey()) errors.birthDate = 'A data está no futuro.';
+  if (!needsGuardian && !normalizeBrazilPhone(form.whatsapp)) {
+    errors.whatsapp = 'Informe um telefone com DDD.';
+  }
+  if (form.cpf && !isValidCpf(form.cpf)) errors.cpf = 'CPF inválido.';
+  if (form.fee.trim() && parseMoneyToCents(form.fee) === null) {
+    errors.fee = 'Use, por exemplo, 150,00.';
+  }
+
+  if (needsGuardian) {
+    if (!form.guardian.name.trim()) errors.guardianName = 'Informe o responsável legal.';
+    if (!normalizeBrazilPhone(form.guardian.phone)) {
+      errors.guardianPhone = 'Informe um telefone com DDD.';
+    }
+    if (form.guardian.cpf && !isValidCpf(form.guardian.cpf)) {
+      errors.guardianCpf = 'CPF inválido.';
+    }
+  }
+
+  return errors;
+};
+
 export default function PatientForm() {
   const { id } = useParams();
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({
-    name: '',
-    whatsapp: '',
-    email: '',
-    cpf: '',
-    birthDate: '',
-    gender: '',
-    maritalStatus: '',
-    profession: '',
-    address: '',
-    emergencyContact: '',
-    observations: '',
-    anamnesis: { ...EMPTY_ANAMNESIS }
-  });
+  const [form, setForm] = useState(() => toForm());
+  const [errors, setErrors] = useState(/** @type {Record<string, string>} */ ({}));
+  const [guardianOpen, setGuardianOpen] = useState(false);
+  const [loading, setLoading] = useState(Boolean(id));
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (id && user) {
-      const load = async () => {
-        const data = await getPatientById(id, user.uid);
-        if (data) {
-          setFormData({
-            name: data.name || '',
-            whatsapp: data.whatsapp || '',
-            email: data.email || '',
-            cpf: data.cpf || '',
-            birthDate: data.birthDate || '',
-            gender: data.gender || '',
-            maritalStatus: data.maritalStatus || '',
-            profession: data.profession || '',
-            address: data.address || '',
-            emergencyContact: data.emergencyContact || '',
-            observations: data.observations || '',
-            anamnesis: {
-              ...EMPTY_ANAMNESIS,
-              ...(data.anamnesis || {})
-            }
-          });
+    if (!id || !user) return;
+
+    getPatientById(id, user.uid)
+      .then((data) => {
+        if (!data) {
+          toast.error('Paciente não encontrado.');
+          navigate('/patients', { replace: true });
+          return;
         }
-      };
-      load();
+        setForm(toForm(data));
+        setGuardianOpen(Boolean(data.guardian?.name));
+        setLoading(false);
+      })
+      .catch(() => {
+        toast.error('Não foi possível carregar o cadastro.');
+        navigate('/patients', { replace: true });
+      });
+  }, [id, navigate, user]);
+
+  const minor = isMinor(form.birthDate);
+  const needsGuardian = minor || guardianOpen;
+
+  const change = (field, value) => setForm((current) => ({ ...current, [field]: value }));
+  const changeIn = (group, field, value) =>
+    setForm((current) => ({ ...current, [group]: { ...current[group], [field]: value } }));
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const found = validate(form, needsGuardian);
+    setErrors(found);
+    if (Object.keys(found).length) {
+      toast.error('Revise os campos destacados.');
+      return;
     }
-  }, [id, user]);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    if (name.includes('anamnesis.')) {
-      const key = name.split('.')[1];
-      setFormData(prev => ({
-        ...prev,
-        anamnesis: { ...prev.anamnesis, [key]: value }
-      }));
-    } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
-    }
-  };
+    const { fee, guardian, ...data } = form;
+    const payload = {
+      ...data,
+      name: data.name.trim(),
+      feeCents: fee.trim() ? parseMoneyToCents(fee) : null,
+      guardian: needsGuardian
+        ? Object.fromEntries(
+            Object.entries(guardian).map(([key, value]) => [key, String(value).trim()])
+          )
+        : null
+    };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    // Validações básicas
-    if (!formData.name.trim()) return toast.error('Nome é obrigatório');
-    if (!formData.whatsapp.trim()) return toast.error('WhatsApp é obrigatório');
-    if (!formData.birthDate) return toast.error('Data de nascimento é obrigatória');
-
-    setLoading(true);
+    setSaving(true);
     try {
       if (id) {
-        await updatePatient(id, user.uid, formData);
-        toast.success('Paciente atualizado com sucesso!');
+        await updatePatient(id, user.uid, payload);
+        toast.success('Cadastro atualizado.');
+        navigate('/patients/' + id);
       } else {
-        await createPatient(user.uid, formData);
-        toast.success('Paciente cadastrado com sucesso!');
+        const created = await createPatient(user.uid, payload);
+        toast.success('Paciente cadastrado.');
+        navigate('/patients/' + created.id);
       }
-      navigate('/patients');
-    } catch (error) {
-      toast.error('Erro: ' + error.message);
-    } finally {
-      setLoading(false);
+    } catch {
+      toast.error('Não foi possível salvar o cadastro.');
+      setSaving(false);
     }
   };
 
-  const inputStyle = {
-    width: '100%',
-    padding: '0.5rem',
-    borderRadius: 'var(--radius-sm)',
-    border: '1px solid var(--border-color)',
-    background: 'var(--bg-primary)',
-    color: 'var(--text-primary)',
-    fontSize: '0.875rem',
-    transition: 'var(--transition)'
-  };
+  const input = (label, field, /** @type {Record<string, any>} */ { help = '', ...props } = {}) => (
+    <FormField label={label} error={errors[field]} help={help}>
+      {(attributes) => (
+        <input
+          {...attributes}
+          {...props}
+          className="input"
+          value={form[field]}
+          onChange={(event) => change(field, event.target.value)}
+        />
+      )}
+    </FormField>
+  );
 
-  const labelStyle = {
-    fontSize: '0.8rem',
-    fontWeight: 500,
-    color: 'var(--text-secondary)',
-    display: 'block',
-    marginBottom: '0.3rem'
-  };
+  const guardianInput = (label, field, error, props = {}, format = (value) => value) => (
+    <FormField label={label} error={error}>
+      {(attributes) => (
+        <input
+          {...attributes}
+          {...props}
+          className="input"
+          value={form.guardian[field]}
+          onChange={(event) => changeIn('guardian', field, format(event.target.value))}
+        />
+      )}
+    </FormField>
+  );
+
+  const anamnesisArea = (label, field, help = '') => (
+    <FormField label={label} help={help}>
+      {(attributes) => (
+        <textarea
+          {...attributes}
+          className="textarea"
+          rows={3}
+          value={form.anamnesis[field]}
+          onChange={(event) => changeIn('anamnesis', field, event.target.value)}
+        />
+      )}
+    </FormField>
+  );
+
+  if (loading) return <div className="page-shell">Carregando cadastro...</div>;
 
   return (
-    <div style={{ maxWidth: '800px', margin: '0 auto', padding: '1.5rem' }}>
-      <h1 style={{ marginBottom: '1.5rem' }}>{id ? 'Editar Paciente' : 'Novo Paciente'}</h1>
-      <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-        {/* Nome - obrigatório */}
-        <div style={{ gridColumn: '1 / -1' }}>
-          <label style={labelStyle}>Nome completo <span style={{ color: 'var(--danger)' }}>*</span></label>
-          <input name="name" value={formData.name} onChange={handleChange} required style={inputStyle} />
-        </div>
+    <main className={'page-shell ' + styles.page}>
+      <header className="page-header">
+        <h1 className="page-title">{id ? 'Editar paciente' : 'Novo paciente'}</h1>
+      </header>
 
-        {/* WhatsApp - obrigatório */}
-        <div>
-          <label style={labelStyle}>WhatsApp <span style={{ color: 'var(--danger)' }}>*</span></label>
-          <input name="whatsapp" value={formData.whatsapp} onChange={handleChange} placeholder="(00) 00000-0000" required style={inputStyle} />
-        </div>
-        <div>
-          <label style={labelStyle}>Email</label>
-          <input name="email" type="email" value={formData.email} onChange={handleChange} style={inputStyle} />
-        </div>
-
-        {/* CPF - validação simples */}
-        <div>
-          <label style={labelStyle}>CPF (opcional)</label>
-          <input name="cpf" value={formData.cpf} onChange={handleChange} placeholder="000.000.000-00" maxLength={14} style={inputStyle}
-            onInput={(e) => { e.currentTarget.value = e.currentTarget.value.replace(/\D/g, '').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'); }} />
-        </div>
-        <div>
-          <label style={labelStyle}>Data de nascimento <span style={{ color: 'var(--danger)' }}>*</span></label>
-          <input name="birthDate" type="date" value={formData.birthDate} onChange={handleChange} required style={inputStyle} />
-        </div>
-
-        <div>
-          <label style={labelStyle}>Gênero</label>
-          <select name="gender" value={formData.gender} onChange={handleChange} style={inputStyle}>
-            <option value="">Selecione</option>
-            <option value="masculino">Masculino</option>
-            <option value="feminino">Feminino</option>
-            <option value="outro">Outro</option>
-          </select>
-        </div>
-        <div>
-          <label style={labelStyle}>Estado civil</label>
-          <input name="maritalStatus" value={formData.maritalStatus} onChange={handleChange} style={inputStyle} />
-        </div>
-
-        <div>
-          <label style={labelStyle}>Profissão</label>
-          <input name="profession" value={formData.profession} onChange={handleChange} style={inputStyle} />
-        </div>
-        <div>
-          <label style={labelStyle}>Contato de emergência</label>
-          <input name="emergencyContact" value={formData.emergencyContact} onChange={handleChange} style={inputStyle} />
-        </div>
-
-        <div style={{ gridColumn: '1 / -1' }}>
-          <label style={labelStyle}>Endereço</label>
-          <textarea name="address" value={formData.address} onChange={handleChange} rows={2} style={inputStyle} />
-        </div>
-
-        <div style={{ gridColumn: '1 / -1' }}>
-          <label style={labelStyle}>Observações</label>
-          <textarea name="observations" value={formData.observations} onChange={handleChange} rows={3} style={inputStyle} />
-        </div>
-
-        {/* Anamnese */}
-        <div style={{ gridColumn: '1 / -1', marginTop: '0.5rem', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
-          <h3 style={{ margin: '0 0 1rem 0' }}>Anamnese</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-            <div style={{ gridColumn: '1 / -1' }}>
-              <label style={labelStyle}>Queixa principal <Tooltip text="Descreva o motivo principal que trouxe o paciente à terapia" /></label>
-              <textarea name="anamnesis.chiefComplaint" value={formData.anamnesis.chiefComplaint} onChange={handleChange} rows={2} style={inputStyle} />
-            </div>
-            <div style={{ gridColumn: '1 / -1' }}>
-              <label style={labelStyle}>Histórico familiar</label>
-              <textarea name="anamnesis.familyHistory" value={formData.anamnesis.familyHistory} onChange={handleChange} rows={2} style={inputStyle} />
-            </div>
-            <div style={{ gridColumn: '1 / -1' }}>
-              <label style={labelStyle}>Histórico médico</label>
-              <textarea name="anamnesis.medicalHistory" value={formData.anamnesis.medicalHistory} onChange={handleChange} rows={2} style={inputStyle} />
-            </div>
-            <div style={{ gridColumn: '1 / -1' }}>
-              <label style={labelStyle}>Uso de medicamentos</label>
-              <input name="anamnesis.medications" value={formData.anamnesis.medications} onChange={handleChange} style={inputStyle} />
-            </div>
-            <div style={{ gridColumn: '1 / -1' }}>
-              <label style={labelStyle}>Objetivos terapêuticos</label>
-              <textarea name="anamnesis.therapeuticGoals" value={formData.anamnesis.therapeuticGoals} onChange={handleChange} rows={2} style={inputStyle} />
-            </div>
-            <div style={{ gridColumn: '1 / -1' }}>
-              <label style={labelStyle}>Observações iniciais</label>
-              <textarea name="anamnesis.initialObservations" value={formData.anamnesis.initialObservations} onChange={handleChange} rows={2} style={inputStyle} />
-            </div>
+      <form className={styles.form} onSubmit={submit} noValidate>
+        <section className={'surface ' + styles.section}>
+          <h2 className="section-title">Dados essenciais</h2>
+          {input('Nome completo', 'name', { autoComplete: 'off' })}
+          <div className={styles.grid}>
+            {input('Data de nascimento', 'birthDate', { type: 'date', max: todayKey() })}
+            {input(needsGuardian ? 'WhatsApp do paciente (opcional)' : 'WhatsApp', 'whatsapp', {
+              inputMode: 'tel',
+              placeholder: '(00) 00000-0000'
+            })}
+            <FormField label="CPF" error={errors.cpf} help="Necessário para o recibo.">
+              {(attributes) => (
+                <input
+                  {...attributes}
+                  className="input"
+                  inputMode="numeric"
+                  placeholder="000.000.000-00"
+                  value={form.cpf}
+                  onChange={(event) => change('cpf', formatCpf(event.target.value))}
+                />
+              )}
+            </FormField>
+            {input('Valor da sessão (R$)', 'fee', {
+              inputMode: 'decimal',
+              placeholder: '150,00',
+              help: userProfile?.defaultFeeCents
+                ? 'Vazio usa o padrão, ' + formatCents(userProfile.defaultFeeCents) + '. Zero não gera cobrança.'
+                : 'Zero ou vazio não gera cobrança.'
+            })}
           </div>
-        </div>
+        </section>
 
-        <button type="submit" disabled={loading} style={{ gridColumn: '1 / -1', padding: '0.7rem', background: 'var(--primary)', color: '#fff', border: 'none', borderRadius: 'var(--radius-sm)', cursor: loading ? 'not-allowed' : 'pointer', fontWeight: 600, fontSize: '1rem', opacity: loading ? 0.7 : 1, transition: 'var(--transition)' }}>
-          {loading ? 'Salvando...' : (id ? 'Atualizar' : 'Cadastrar')}
-        </button>
+        <section className={'surface ' + styles.section}>
+          <h2 className="section-title">Responsável legal</h2>
+          {minor ? (
+            <p className={styles.note}>
+              Paciente menor de idade: mensagens, cobranças e termos vão para o responsável.
+            </p>
+          ) : (
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                checked={guardianOpen}
+                onChange={(event) => setGuardianOpen(event.target.checked)}
+              />
+              <span>Este paciente tem responsável legal</span>
+            </label>
+          )}
+          {needsGuardian && (
+            <div className={styles.grid}>
+              {guardianInput('Nome do responsável', 'name', errors.guardianName)}
+              {guardianInput('Vínculo', 'relationship', '', { placeholder: 'Mãe, pai, tutor(a)' })}
+              {guardianInput('WhatsApp do responsável', 'phone', errors.guardianPhone, {
+                inputMode: 'tel',
+                placeholder: '(00) 00000-0000'
+              })}
+              {guardianInput('CPF do responsável', 'cpf', errors.guardianCpf, {
+                inputMode: 'numeric',
+                placeholder: '000.000.000-00'
+              }, formatCpf)}
+            </div>
+          )}
+        </section>
+
+        <section className={'surface ' + styles.section}>
+          <h2 className="section-title">Outras informações</h2>
+          <div className={styles.grid}>
+            {input('E-mail', 'email', { type: 'email' })}
+            <FormField label="Gênero">
+              {(attributes) => (
+                <select
+                  {...attributes}
+                  className="select"
+                  value={form.gender}
+                  onChange={(event) => change('gender', event.target.value)}
+                >
+                  <option value="">Selecione</option>
+                  <option value="masculino">Masculino</option>
+                  <option value="feminino">Feminino</option>
+                  <option value="outro">Outro</option>
+                </select>
+              )}
+            </FormField>
+            {input('Estado civil', 'maritalStatus')}
+            {input('Profissão', 'profession')}
+            {input('Contato de emergência', 'emergencyContact')}
+            {input('Endereço', 'address')}
+          </div>
+          <FormField label="Observações administrativas">
+            {(attributes) => (
+              <textarea
+                {...attributes}
+                className="textarea"
+                rows={3}
+                value={form.observations}
+                onChange={(event) => change('observations', event.target.value)}
+              />
+            )}
+          </FormField>
+        </section>
+
+        <section className={'surface ' + styles.section}>
+          <h2 className="section-title">Anamnese</h2>
+          {anamnesisArea('Demanda principal', 'chiefComplaint', 'O que trouxe a pessoa ao atendimento.')}
+          {anamnesisArea('Contexto familiar', 'familyHistory')}
+          {anamnesisArea('Histórico de saúde relatado', 'medicalHistory')}
+          {anamnesisArea('Medicações relatadas', 'medications')}
+          {anamnesisArea('Objetivos de acompanhamento', 'therapeuticGoals')}
+          {anamnesisArea('Observações iniciais', 'initialObservations')}
+        </section>
+
+        <div className={styles.actions}>
+          <Link className="button button-secondary" to={id ? '/patients/' + id : '/patients'}>
+            Voltar
+          </Link>
+          <button type="submit" className="button button-primary" disabled={saving}>
+            {saving ? 'Salvando...' : id ? 'Salvar alterações' : 'Cadastrar paciente'}
+          </button>
+        </div>
       </form>
-    </div>
+    </main>
   );
 }

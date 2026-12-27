@@ -13,9 +13,13 @@ import { useAuth } from '../../hooks/useAuth';
 import { getAppointments } from '../../services/appointmentService';
 import { getPatients } from '../../services/patientService';
 import { getSessions } from '../../services/sessionService';
+import { getOpenCharges, getPendingReceipts } from '../../services/chargeService';
+import { financeSummary, receiptDocumentName } from '../../domain/charges';
+import { formatCents } from '../../domain/money';
+import { addDays, dateKey } from '../../utils/calendar';
 import { getRecentActivities } from '../../services/activityService';
 import RecentActivities from '../../components/dashboard/RecentActivities';
-import { parseDateValue, startOfLocalDay, endOfLocalDay } from '../../utils/date';
+import { parseDateValue, startOfLocalDay, endOfLocalDay, todayKey } from '../../utils/date';
 import styles from './Dashboard.module.css';
 
 const appointmentMoment = (appointment) => {
@@ -29,6 +33,12 @@ const appointmentMoment = (appointment) => {
   }
 
   return result;
+};
+
+const greeting = () => {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Bom dia';
+  return hour < 18 ? 'Boa tarde' : 'Boa noite';
 };
 
 const statusLabel = {
@@ -47,6 +57,7 @@ export default function Dashboard() {
   const [sessions, setSessions] = useState([]);
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [finance, setFinance] = useState({ open: [], pendingReceipts: [] });
 
   useEffect(() => {
     if (!user) return;
@@ -56,7 +67,7 @@ export default function Dashboard() {
       try {
         const [patientList, appointmentList, sessionList, activityList] = await Promise.all([
           getPatients(user.uid, 'active'),
-          getAppointments(user.uid),
+          getAppointments(user.uid, dateKey(addDays(new Date(), -31)), todayKey()),
           getSessions(user.uid, 40),
           getRecentActivities(user.uid, 8)
         ]);
@@ -68,10 +79,23 @@ export default function Dashboard() {
       } finally {
         setLoading(false);
       }
+
+      // O financeiro complementa a visão do dia e não pode travá-la.
+      try {
+        const [open, pendingReceipts] = await Promise.all([
+          getOpenCharges(user.uid),
+          getPendingReceipts(user.uid)
+        ]);
+        setFinance({ open, pendingReceipts });
+      } catch {
+        setFinance({ open: [], pendingReceipts: [] });
+      }
     };
 
     load();
   }, [user]);
+
+  const money = financeSummary({ ...finance, paidInMonth: [] }, todayKey());
 
   const now = new Date();
   const todayStart = startOfLocalDay(now);
@@ -89,7 +113,7 @@ export default function Dashboard() {
   );
 
   const actionableToday = todayAppointments.filter(
-    (appointment) => !['canceled', 'missed'].includes(appointment.status)
+    (appointment) => !['canceled', 'missed', 'rescheduled'].includes(appointment.status)
   );
 
   const currentAppointment = actionableToday.find((appointment) => {
@@ -140,7 +164,7 @@ export default function Dashboard() {
         <div>
           <div className="section-kicker">Hoje</div>
           <h1 className="page-title">
-            {userProfile?.name ? 'Bom dia, ' + userProfile.name.split(' ')[0] : 'Visão do dia'}
+            {userProfile?.name ? greeting() + ', ' + userProfile.name.split(' ')[0] : 'Visão do dia'}
           </h1>
           <p className="page-subtitle">
             Agenda, registros e próximos passos em um só lugar.
@@ -308,6 +332,28 @@ export default function Dashboard() {
           </div>
         </div>
       </section>
+
+      {(money.overdueCount > 0 || money.receiptsCount > 0) && (
+        <section className={'surface ' + styles.moneyStrip} aria-label="Pendências financeiras">
+          <div>
+            {money.overdueCount > 0 && (
+              <span>
+                <strong>{formatCents(money.overdueCents)}</strong> em atraso
+              </span>
+            )}
+            {money.receiptsCount > 0 && (
+              <span>
+                <strong>{money.receiptsCount}</strong> {receiptDocumentName(userProfile?.taxRegime || 'pf')}
+                {' '}pendente{money.receiptsCount > 1 ? 's' : ''}
+              </span>
+            )}
+          </div>
+          <Link className="button button-ghost" to="/finance">
+            Resolver no financeiro
+            <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+        </section>
+      )}
 
       <section className={styles.lowerGrid}>
         <div className="surface">

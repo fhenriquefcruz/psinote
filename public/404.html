@@ -1,14 +1,21 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <title>PsiNote</title>
-  <script type="text/javascript">
-    var l = window.location;
-    var path = l.pathname.replace(/^\/psinote/, '');
-    l.replace(
-      l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') + '/psinote/#' + path
-    );
+  <script>
+    // O GitHub Pages não conhece as rotas do app. Guarda o endereço pedido e
+    // volta para a raiz, onde src/utils/deepLink.js restaura a tela.
+    (function () {
+      var location = window.location;
+      try {
+        window.sessionStorage.setItem(
+          'psinote:deep-link',
+          location.pathname + location.search + location.hash
+        );
+      } catch (_error) { /* sem sessionStorage, abre a tela inicial */ }
+      location.replace('/psinote/');
+    })();
   </script>
 </head>
 <body>

@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
 import { Download } from 'lucide-react';
-import { parseDateValue } from '../../utils/date.js';
+import { parseDateValue, todayKey } from '../../utils/date.js';
 
 export default function Reports() {
   const { user, userProfile } = useAuth();
@@ -210,7 +210,7 @@ export default function Reports() {
       doc.line(margin, 280, pageWidth - margin, 280);
     }
 
-    doc.save(`Relatorio_${patient.name}_${new Date().toISOString().slice(0,10)}.pdf`);
+    doc.save(`Relatorio_${patient.name}_${todayKey()}.pdf`);
   };
 
   // ============================================
@@ -305,7 +305,7 @@ export default function Reports() {
       doc.line(margin, 280, pageWidth - margin, 280);
     }
 
-    doc.save(`Relatorio_Estatistico_${new Date().toISOString().slice(0,10)}.pdf`);
+    doc.save(`Relatorio_Estatistico_${todayKey()}.pdf`);
   };
 
   // ============================================

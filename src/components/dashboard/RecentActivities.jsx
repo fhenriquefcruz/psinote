@@ -68,7 +68,20 @@ const translateAction = (action) => {
     'appointment.status_changed': 'Status da consulta alterado',
     'appointment.rescheduled': 'Consulta reagendada',
     'appointment.deleted': 'Consulta removida',
-    'appointment.record_completed': 'Registro da consulta concluído'
+    'appointment.record_completed': 'Registro da consulta concluído',
+    'charge.created': 'Cobrança criada',
+    'charge.updated': 'Cobrança alterada',
+    'charge.paid': 'Pagamento registrado',
+    'charge.payment_undone': 'Pagamento desfeito',
+    'charge.canceled': 'Cobrança cancelada',
+    'charge.reopened': 'Cobrança reaberta',
+    'charge.receipt_registered': 'Recibo registrado',
+    'charge.receipt_dismissed': 'Recibo dispensado',
+    'charge.receipt_undone': 'Registro de recibo desfeito',
+    'consent.created': 'Termo criado',
+    'consent.accepted': 'Termo aceito',
+    'consent.canceled': 'Termo cancelado',
+    'consent.revoked': 'Termo revogado'
   };
   return translations[action] || action;
 };

@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { toast } from 'react-toastify';
-import { User, Phone, Mail, Key, Shield, Save } from 'lucide-react';
+import { User, Phone, Mail, Key, Shield, Save, Wallet } from 'lucide-react';
 import Tooltip from '../../components/common/Tooltip/Tooltip';
+import { TAX_REGIMES } from '../../domain/charges';
+import { centsToInput, parseMoneyToCents } from '../../domain/money';
 
 export default function Settings() {
   const { user, userProfile, updateUserProfile, resetPassword } = useAuth();
@@ -12,7 +14,10 @@ export default function Settings() {
     phone: userProfile?.phone || '',
     email: userProfile?.email || user?.email || '',
     crp: userProfile?.crp || '',
-    crpUf: userProfile?.crpUf || ''
+    crpUf: userProfile?.crpUf || '',
+    taxRegime: userProfile?.taxRegime || 'pf',
+    defaultFee: centsToInput(userProfile?.defaultFeeCents),
+    pixKey: userProfile?.pixKey || ''
   });
 
   const handleChange = (e) => {
@@ -21,13 +26,22 @@ export default function Settings() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const defaultFeeCents = formData.defaultFee.trim() ? parseMoneyToCents(formData.defaultFee) : 0;
+    if (defaultFeeCents === null) {
+      toast.error('Valor padrão inválido. Use, por exemplo, 150,00.');
+      return;
+    }
+
     setLoading(true);
     try {
       await updateUserProfile({
         name: formData.name,
         phone: formData.phone,
         crp: formData.crp,
-        crpUf: formData.crpUf
+        crpUf: formData.crpUf,
+        taxRegime: formData.taxRegime,
+        defaultFeeCents,
+        pixKey: formData.pixKey.trim()
       });
       toast.success('Perfil atualizado com sucesso!');
     } catch (error) {
@@ -99,6 +113,35 @@ export default function Settings() {
                   <option key={uf} value={uf}>{uf}</option>
                 ))}
               </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Cobrança */}
+        <div style={{ background: 'var(--bg-primary)', padding: '1.5rem', borderRadius: 'var(--radius)', border: '1px solid var(--border-color)' }}>
+          <h3 style={{ margin: '0 0 1rem 0', fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <Wallet size={16} /> Cobrança
+          </h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+            <div className="field">
+              <label className="field-label" htmlFor="settings-fee">Valor padrão da sessão (R$)</label>
+              <input id="settings-fee" name="defaultFee" inputMode="decimal" className="input" value={formData.defaultFee} onChange={handleChange} placeholder="150,00" />
+            </div>
+            <div className="field">
+              <label className="field-label" htmlFor="settings-regime">Como você recebe</label>
+              <select id="settings-regime" name="taxRegime" className="select" value={formData.taxRegime} onChange={handleChange}>
+                {Object.entries(TAX_REGIMES).map(([value, regime]) => (
+                  <option key={value} value={value}>{regime.label}</option>
+                ))}
+              </select>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                Controle de recibos: {TAX_REGIMES[formData.taxRegime]?.document}
+              </span>
+            </div>
+            <div className="field" style={{ gridColumn: '1 / -1' }}>
+              <label className="field-label" htmlFor="settings-pix">Chave Pix</label>
+              <input id="settings-pix" name="pixKey" className="input" maxLength={140} value={formData.pixKey} onChange={handleChange} />
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Entra na mensagem de cobrança enviada ao paciente.</span>
             </div>
           </div>
         </div>

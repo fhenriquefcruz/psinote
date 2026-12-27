@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, CheckCircle, Clock, Save } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -14,13 +14,19 @@ import {
   reopenSession,
   updateSession
 } from '../../services/sessionService';
-import { markAppointmentRecordCompleted } from '../../services/appointmentService';
-import { parseDateValue, toDateInputValue } from '../../utils/date';
+import {
+  getAppointmentById,
+  markAppointmentRecordCompleted,
+  updateAppointmentStatus
+} from '../../services/appointmentService';
+import { billCompletedAppointment } from '../../services/billingService';
+import { formatCents } from '../../domain/money';
+import { parseDateValue, toDateInputValue, todayKey } from '../../utils/date';
 import styles from './SessionWorkspace.module.css';
 
 const EMPTY_FORM = {
   patientId: '',
-  date: new Date().toISOString().slice(0, 10),
+  date: '',
   mainTheme: '',
   observations: '',
   evolution: '',
@@ -63,12 +69,16 @@ export default function SessionWorkspace() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const isNew = !id;
   const patientParam = searchParams.get('patientId') || '';
   const appointmentId = searchParams.get('appointmentId') || '';
 
-  const [form, setForm] = useState({ ...EMPTY_FORM, patientId: patientParam });
+  const [form, setForm] = useState(() => ({
+    ...EMPTY_FORM,
+    date: todayKey(),
+    patientId: patientParam
+  }));
   const [session, setSession] = useState(null);
   const [patient, setPatient] = useState(null);
   const [patients, setPatients] = useState([]);
@@ -227,9 +237,6 @@ export default function SessionWorkspace() {
     setSaveStatus('saving');
     try {
       const updated = await finalizeSession(session.id, user.uid, buildPayload(form));
-      if (session.appointmentId) {
-        await markAppointmentRecordCompleted(session.appointmentId, user.uid, session.id);
-      }
       setSession((current) => ({
         ...current,
         status: 'finalized',
@@ -243,6 +250,35 @@ export default function SessionWorkspace() {
     } catch {
       setSaveStatus('error');
       toast.error('Não foi possível finalizar.');
+      return;
+    }
+
+    if (session.appointmentId) await completeAppointment(session.appointmentId);
+  };
+
+  // Finalizar o registro conclui o atendimento que ainda estava aberto na agenda
+  // e gera a cobrança. O registro já está salvo: falhas aqui só avisam.
+  const completeAppointment = async (linkedId) => {
+    try {
+      const appointment = await getAppointmentById(linkedId, user.uid);
+      if (!appointment || appointment.sessionId === session.id) return;
+
+      const wasOpen = ['scheduled', 'confirmed'].includes(appointment.status);
+      if (wasOpen) await updateAppointmentStatus(linkedId, user.uid, 'done');
+      if (!appointment.sessionId) {
+        await markAppointmentRecordCompleted(linkedId, user.uid, session.id);
+      }
+      if (!wasOpen) return;
+
+      const amountCents = await billCompletedAppointment(
+        user.uid,
+        appointment,
+        userProfile,
+        patient
+      );
+      if (amountCents) toast.success('Cobrança de ' + formatCents(amountCents) + ' criada.');
+    } catch {
+      toast.warning('Registro finalizado, mas a agenda ou a cobrança não foi atualizada. Confira em Agenda e Financeiro.');
     }
   };
 
@@ -508,10 +544,13 @@ export default function SessionWorkspace() {
 }
 
 function Field({ label, value, onChange, disabled, rows, placeholder = '' }) {
+  const fieldId = useId();
+
   return (
     <div className="field">
-      <label className="field-label">{label}</label>
+      <label className="field-label" htmlFor={fieldId}>{label}</label>
       <textarea
+        id={fieldId}
         className="textarea"
         value={value}
         onChange={(event) => onChange(event.target.value)}
