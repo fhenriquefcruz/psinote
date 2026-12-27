@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:hosting": "VITE_BASE_PATH=/ vite build",
     "preview": "vite preview",
     "security:check": "node scripts/security-check.mjs",
     "validate": "npm run security:dependencies && npm run security:check && npm run lint && npm run typecheck && npm run test:unit && npm run test:rules && npm run build",
@@ -29,24 +30,24 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-hook-form": "^7.48.2",
-    "react-router-dom": "7.18.4",
+    "react-router-dom": "7.18.8",
     "react-toastify": "^9.1.3",
     "recharts": "^2.9.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "@eslint/js": "10.0.1",
+    "@firebase/rules-unit-testing": "5.0.2",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^24.0.0",
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
     "@vitejs/plugin-react": "6.1.1",
-    "vite": "8.3.8",
-    "@firebase/rules-unit-testing": "5.0.2",
-    "@playwright/test": "1.63.0",
-    "@axe-core/playwright": "4.13.0",
     "eslint": "10.15.0",
-    "@eslint/js": "10.0.1",
     "globals": "17.12.0",
     "typescript": "7.0.2",
-    "@types/node": "^24.0.0"
+    "vite": "8.3.8"
   },
   "engines": {
     "node": ">=20"
