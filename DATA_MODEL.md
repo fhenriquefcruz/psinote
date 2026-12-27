@@ -161,3 +161,7 @@ The domain model should introduce entities only when their workflow is implement
 - formal clinical history must not be silently overwritten; finalized state requires explicit re-opening before editing;
 - timestamps should use server-generated time for persisted events;
 - relationships involving guardians, organizations and delegated access require explicit authorization semantics.
+
+## Practice management (Phase 10)
+
+`charges` and `consents` are tenant-scoped by `psychologistId` and linked to an owned `patientId`. Their fields, lifecycles and database rules are described in `docs/PHASE_10_PRACTICE_MANAGEMENT.md`.
