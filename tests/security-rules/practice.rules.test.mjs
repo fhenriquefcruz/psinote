@@ -172,7 +172,10 @@ describe('charges', () => {
     await assertFails(setDoc(doc(as('alice'), 'charges/other-id'), billed));
     await assertFails(setDoc(doc(as('alice'), 'charges/appt_done'), charge()));
     await assertSucceeds(setDoc(doc(as('alice'), 'charges/appt_done'), billed));
-    await assertFails(setDoc(doc(as('alice'), 'charges/appt_done'), billed));
+    await assertFails(setDoc(
+      doc(as('alice'), 'charges/appt_done'),
+      { ...billed, createdAt: '2026-12-05T00:00:00.000Z' }
+    ));
 
     await assertFails(setDoc(
       doc(as('alice'), 'charges/appt_scheduled'),

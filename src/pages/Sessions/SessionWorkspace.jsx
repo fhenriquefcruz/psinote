@@ -90,6 +90,7 @@ export default function SessionWorkspace() {
 
   const hydrated = useRef(false);
   const lastSaved = useRef('');
+  const autoSaveTimer = useRef(0);
 
   useEffect(() => {
     if (!user) return;
@@ -147,6 +148,7 @@ export default function SessionWorkspace() {
     setSaveStatus('dirty');
     const snapshot = { ...form };
 
+    // Um salvamento automático pendente não pode disputar com a finalização.
     const timer = window.setTimeout(async () => {
       setSaveStatus('saving');
       try {
@@ -157,6 +159,7 @@ export default function SessionWorkspace() {
         setSaveStatus('error');
       }
     }, 1200);
+    autoSaveTimer.current = timer;
 
     return () => window.clearTimeout(timer);
   }, [form, isNew, session?.id, session?.status, user]);
@@ -212,6 +215,7 @@ export default function SessionWorkspace() {
   };
 
   const manualSave = async () => {
+    window.clearTimeout(autoSaveTimer.current);
     setSaveStatus('saving');
     try {
       const updated = await updateSession(session.id, user.uid, buildPayload(form), true);
@@ -233,6 +237,7 @@ export default function SessionWorkspace() {
     }
 
     if (!window.confirm('Finalizar este registro? Novas edições exigirão reabertura explícita.')) return;
+    window.clearTimeout(autoSaveTimer.current);
 
     setSaveStatus('saving');
     try {

@@ -104,6 +104,13 @@ test('finalizing the record from the dashboard completes the appointment and bil
   await expect(page.getByText('Registro finalizado.', { exact: true })).toBeVisible();
   await expect(page.getByText('Cobrança de R$ 150,00 criada.')).toBeVisible();
 
+  await page.getByRole('button', { name: 'Reabrir' }).click();
+  await expect(page.getByText('Registro reaberto.')).toBeVisible();
+  await page.getByLabel('Evolução').fill('Evolução sintética');
+  await page.getByRole('button', { name: 'Salvar versão' }).click();
+  await expect(page.getByText('Registro salvo e versionado.')).toBeVisible();
+  await expect(page.getByText('Versão 3', { exact: true })).toBeVisible();
+
   await page.goto('agenda');
   await expect(page.getByRole('link', { name: 'Abrir registro' })).toBeVisible();
   await page.goto('finance');
@@ -168,4 +175,39 @@ test('patient form and finance fit small screens', async ({ page }) => {
   await page.goto('patients/new');
   await assertNoPageHorizontalOverflow(page);
   await assertA11y(page);
+});
+
+test('appointment is rescheduled and a declaration is issued', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept());
+  await registerSyntheticUser(page);
+  await page.goto('settings');
+  await page.locator('input[name="crp"]').fill('14/01234');
+  await page.locator('select[name="crpUf"]').selectOption('MT');
+  await page.getByRole('button', { name: 'Salvar Alterações' }).click();
+  await expect(page.getByText('Perfil atualizado com sucesso!')).toBeVisible();
+
+  await createPatient(page, { name: 'Ana Sintética', birthDate: '1990-05-10' });
+  const today = await localDate(page);
+  await schedule(page, { patient: 'Ana Sintética', date: today });
+  await page.getByRole('button', { name: 'Remarcar' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Remarcar atendimento' });
+  await dialog.getByLabel('Nova data').fill(today);
+  await dialog.getByLabel('Novo horário').fill('15:00');
+  await dialog.getByRole('button', { name: 'Criar novo agendamento' }).click();
+  await expect(page.getByText('Novo agendamento criado; o anterior foi preservado.')).toBeVisible();
+  await expect(page.getByText('15:00')).toBeVisible();
+
+  await page.goto('documents/generate');
+  await page.getByRole('button', { name: /^Declaração/ }).click();
+  await page.getByLabel('Pessoa atendida').selectOption({ label: 'Ana Sintética' });
+  await page.getByLabel(/^Destinatário/).fill('Instituição sintética');
+  await page.getByLabel(/^Finalidade/).fill('Comprovar comparecimento');
+  await page.getByLabel(/^Data do atendimento/).fill(today);
+  await page.getByLabel(/^Horário inicial/).fill('09:00');
+  await page.getByLabel(/^Horário final/).fill('09:50');
+  await page.getByLabel(/^Local/).fill('Cuiabá');
+  await expect(page.getByLabel(/^Data de emissão/)).toHaveValue(today);
+  await page.getByRole('button', { name: 'Emitir versão' }).click();
+  await expect(page.getByText('Documento emitido e armazenado como versão imutável.')).toBeVisible();
+  await expect(page).toHaveURL(/\/documents$/);
 });
