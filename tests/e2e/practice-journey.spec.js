@@ -148,6 +148,10 @@ test('minor requires a guardian, who receives the reminder and accepts the conse
   await consent.getByRole('button', { name: 'Registrar aceite' }).click();
   await expect(page.getByText(/Aceito por Carla Sintética \(responsável legal\)/)).toBeVisible();
 
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar PDF' }).click();
+  expect((await download).suggestedFilename()).toBe('termo-service-contract.pdf');
+
   await schedule(page, { patient: 'Bia Sintética', date: await localDate(page, 1) });
   await page.getByRole('button', { name: 'Lembretes de amanhã' }).click();
   await expect(
@@ -207,7 +211,21 @@ test('appointment is rescheduled and a declaration is issued', async ({ page }) 
   await page.getByLabel(/^Horário final/).fill('09:50');
   await page.getByLabel(/^Local/).fill('Cuiabá');
   await expect(page.getByLabel(/^Data de emissão/)).toHaveValue(today);
+  await page.getByRole('button', { name: 'Prévia do PDF' }).click();
+  await expect(page.getByRole('heading', { name: 'PDF que será emitido' })).toBeVisible();
   await page.getByRole('button', { name: 'Emitir versão' }).click();
   await expect(page.getByText('Documento emitido e armazenado como versão imutável.')).toBeVisible();
   await expect(page).toHaveURL(/\/documents$/);
+
+  await page.goto('reports');
+  await page.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Ana Sintética' });
+  const summary = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar PDF' }).click();
+  expect((await summary).suggestedFilename()).toMatch(/^Resumo_Ana-Sintetica_.*\.pdf$/);
+  await assertA11y(page);
+
+  await page.getByLabel('Tipo de relatório').selectOption('statistics');
+  const statistics = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar PDF' }).click();
+  expect((await statistics).suggestedFilename()).toMatch(/^Relatorio-estatistico_/);
 });

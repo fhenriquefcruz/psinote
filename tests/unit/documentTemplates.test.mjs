@@ -98,7 +98,7 @@ describe('declaration validation and rendering', () => {
       .flatMap((section) => section.paragraphs)
       .join(' ');
 
-    assert.match(rendered, /acompanhamento psicológico desde 10\/01\/2026/);
+    assert.match(rendered, /^Declaro que Pessoa Teste, CPF 000\.000\.000-00, encontra-se em acompanhamento psicológico desde 10 de janeiro de 2026/);
     assert.doesNotMatch(rendered, /diagnóstico|sintoma|estado psicológico/i);
   });
 
@@ -147,14 +147,14 @@ describe('psychological report rendering', () => {
       professional
     });
 
-    assert.equal(model.title, 'RELATÓRIO PSICOLÓGICO');
+    assert.equal(model.title, 'Relatório psicológico');
     assert.deepEqual(
       model.sections.map((section) => section.heading),
       [
-        'DESCRIÇÃO DA DEMANDA',
-        'PROCEDIMENTO',
-        'ANÁLISE',
-        'CONCLUSÃO'
+        'Descrição da demanda',
+        'Procedimento',
+        'Análise',
+        'Conclusão'
       ]
     );
     assert.ok(

@@ -266,6 +266,8 @@ describe('billing preferences and reminders', () => {
     const ref = doc(as('alice'), 'users/alice');
     await assertSucceeds(updateDoc(ref, { taxRegime: 'pj', defaultFeeCents: 15000, pixKey: 'a@example.test' }));
     await assertSucceeds(updateDoc(ref, { name: 'Alice' }));
+    await assertSucceeds(updateDoc(ref, { documentContact: 'Rua Sintética, 10' }));
+    await assertFails(updateDoc(ref, { documentContact: 'x'.repeat(161) }));
     await assertFails(updateDoc(ref, { taxRegime: 'none' }));
     await assertFails(updateDoc(ref, { defaultFeeCents: -1 }));
     await assertFails(updateDoc(ref, { defaultFeeCents: 15000, role: 'admin' }));

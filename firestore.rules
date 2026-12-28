@@ -683,7 +683,9 @@ service cloud.firestore {
         && request.resource.data.get('defaultFeeCents', 0) >= 0
         && request.resource.data.get('defaultFeeCents', 0) <= 10000000
         && request.resource.data.get('pixKey', '') is string
-        && request.resource.data.get('pixKey', '').size() <= 140;
+        && request.resource.data.get('pixKey', '').size() <= 140
+        && request.resource.data.get('documentContact', '') is string
+        && request.resource.data.get('documentContact', '').size() <= 160;
     }
 
     function isDateKey(value) {
@@ -912,6 +914,7 @@ service cloud.firestore {
           'taxRegime',
           'defaultFeeCents',
           'pixKey',
+          'documentContact',
           'updatedAt'
         ])
         && validBillingPreferences();

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { toast } from 'react-toastify';
-import { User, Phone, Mail, Key, Shield, Save, Wallet } from 'lucide-react';
+import { User, Phone, Mail, Key, Shield, Save, Wallet, FileText } from 'lucide-react';
 import Tooltip from '../../components/common/Tooltip/Tooltip';
 import { TAX_REGIMES } from '../../domain/charges';
 import { centsToInput, parseMoneyToCents } from '../../domain/money';
@@ -17,7 +17,8 @@ export default function Settings() {
     crpUf: userProfile?.crpUf || '',
     taxRegime: userProfile?.taxRegime || 'pf',
     defaultFee: centsToInput(userProfile?.defaultFeeCents),
-    pixKey: userProfile?.pixKey || ''
+    pixKey: userProfile?.pixKey || '',
+    documentContact: userProfile?.documentContact || ''
   });
 
   const handleChange = (e) => {
@@ -41,7 +42,8 @@ export default function Settings() {
         crpUf: formData.crpUf,
         taxRegime: formData.taxRegime,
         defaultFeeCents,
-        pixKey: formData.pixKey.trim()
+        pixKey: formData.pixKey.trim(),
+        documentContact: formData.documentContact.trim()
       });
       toast.success('Perfil atualizado com sucesso!');
     } catch (error) {
@@ -143,6 +145,18 @@ export default function Settings() {
               <input id="settings-pix" name="pixKey" className="input" maxLength={140} value={formData.pixKey} onChange={handleChange} />
               <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Entra na mensagem de cobrança enviada ao paciente.</span>
             </div>
+          </div>
+        </div>
+
+        {/* Documentos */}
+        <div style={{ background: 'var(--bg-primary)', padding: '1.5rem', borderRadius: 'var(--radius)', border: '1px solid var(--border-color)' }}>
+          <h3 style={{ margin: '0 0 1rem 0', fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <FileText size={16} /> Documentos
+          </h3>
+          <div className="field">
+            <label className="field-label" htmlFor="settings-contact">Contato no cabeçalho</label>
+            <input id="settings-contact" name="documentContact" className="input" maxLength={160} value={formData.documentContact} onChange={handleChange} placeholder="Rua, número, cidade, telefone" />
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Aparece no alto dos PDFs, ao lado do seu nome e CRP. Vazio, não aparece.</span>
           </div>
         </div>
 

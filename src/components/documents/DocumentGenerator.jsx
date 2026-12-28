@@ -251,7 +251,7 @@ export default function DocumentGenerator({ patientId: routePatientId }) {
 
     setWorking(true);
     try {
-      const pdf = await generateDocumentPDF({ model, template });
+      const pdf = await generateDocumentPDF({ model, template, professional: userProfile });
       revokePreview();
       setPreviewUrl(URL.createObjectURL(pdf));
     } catch (error) {
@@ -292,7 +292,7 @@ export default function DocumentGenerator({ patientId: routePatientId }) {
         setDraftId(created.id);
       }
 
-      const pdf = await generateDocumentPDF({ model, template });
+      const pdf = await generateDocumentPDF({ model, template, professional: userProfile });
       const fileName = safeDocumentFileName(
         template.label,
         patient?.name,

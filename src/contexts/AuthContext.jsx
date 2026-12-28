@@ -21,7 +21,8 @@ const SAFE_PROFILE_FIELDS = new Set([
   'crpUf',
   'taxRegime',
   'defaultFeeCents',
-  'pixKey'
+  'pixKey',
+  'documentContact'
 ]);
 
 const sanitizeProfileUpdate = (data) =>

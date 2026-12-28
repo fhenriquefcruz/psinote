@@ -20,6 +20,15 @@ export const isMinor = (birthDate, reference = new Date()) => {
 
 export const hasGuardian = (patient) => Boolean(patient?.guardian?.name?.trim());
 
+// Formato único do registro em telas, termos e documentos.
+export const registrationNumber = (professional) =>
+  professional?.crp
+    ? professional.crp + (professional.crpUf ? ' (' + professional.crpUf + ')' : '')
+    : '';
+
+export const registrationLabel = (professional) =>
+  professional?.crp ? 'CRP ' + registrationNumber(professional) : '';
+
 export const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || '';
 
 // Quem recebe as mensagens e paga: o responsável legal, quando há um.

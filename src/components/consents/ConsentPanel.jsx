@@ -20,6 +20,7 @@ import {
   createConsent,
   getConsentsByPatient
 } from '../../services/consentService';
+import { downloadConsentPdf } from '../../services/documentGeneratorService';
 import { formatDatePtBr, todayKey } from '../../utils/date';
 import styles from './ConsentPanel.module.css';
 
@@ -52,10 +53,9 @@ export default function ConsentPanel({ user, profile, patient }) {
 
   const print = async (consent) => {
     try {
-      const { downloadConsentPdf } = await import('./consentPdf');
-      downloadConsentPdf(consent);
-    } catch {
-      toast.error('Não foi possível gerar o PDF.');
+      await downloadConsentPdf(consent, profile);
+    } catch (error) {
+      toast.error('Não foi possível gerar o PDF. ' + error.message);
     }
   };
 

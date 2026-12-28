@@ -1,5 +1,6 @@
-import { hasGuardian, isMinor } from './people.js';
+import { hasGuardian, isMinor, registrationLabel } from './people.js';
 import { formatCents } from './money.js';
+import { unprintableCharacters } from './printableText.js';
 
 export const CONSENT_STATUS = {
   pending: { label: 'Aguardando aceite', badge: 'badge-warning' },
@@ -18,7 +19,7 @@ export const MAX_CONSENT_BODY = 20_000;
 
 const professionalLine = (profile) =>
   (profile?.name || '[nome profissional]')
-  + (profile?.crp ? ', CRP ' + profile.crp + (profile.crpUf ? '/' + profile.crpUf : '') : ', CRP [número]');
+  + ', ' + (registrationLabel(profile) || 'CRP [número]');
 
 const partyLine = (patient) =>
   hasGuardian(patient)
@@ -32,10 +33,8 @@ export const CONSENT_TEMPLATES = [
   {
     id: 'service_contract',
     version: 1,
-    title: 'Contrato de prestação de serviços',
-    build: ({ patient, profile, feeCents }) => `CONTRATO DE PRESTAÇÃO DE SERVIÇOS PSICOLÓGICOS
-
-Profissional: ${professionalLine(profile)}
+    title: 'Contrato de serviços psicológicos',
+    build: ({ patient, profile, feeCents }) => `Profissional: ${professionalLine(profile)}
 Contratante: ${partyLine(patient)}
 
 1. Serviço. Atendimento psicológico com frequência [semanal/quinzenal] e sessões de 50 minutos.
@@ -51,10 +50,8 @@ Contratante: ${partyLine(patient)}
   {
     id: 'informed_consent',
     version: 1,
-    title: 'Consentimento para atendimento',
-    build: ({ patient, profile }) => `TERMO DE CONSENTIMENTO PARA ATENDIMENTO PSICOLÓGICO
-
-Profissional: ${professionalLine(profile)}
+    title: 'Consentimento para atendimento psicológico',
+    build: ({ patient, profile }) => `Profissional: ${professionalLine(profile)}
 Pessoa atendida: ${partyLine(patient)}
 
 Declaro que fui informado(a) sobre:
@@ -73,9 +70,7 @@ Tive espaço para tirar dúvidas e concordo com o atendimento.`
     id: 'remote_and_data',
     version: 1,
     title: 'Atendimento on-line e uso de dados',
-    build: ({ patient, profile }) => `TERMO DE ATENDIMENTO ON-LINE E TRATAMENTO DE DADOS
-
-Profissional: ${professionalLine(profile)}
+    build: ({ patient, profile }) => `Profissional: ${professionalLine(profile)}
 Pessoa atendida: ${partyLine(patient)}
 
 1. Os atendimentos on-line ocorrem por [plataforma utilizada], em local reservado para ambas as partes.
@@ -100,6 +95,10 @@ export const validateConsentBody = (body) => {
   const text = String(body || '').trim();
   if (!text) return 'O texto do termo está vazio.';
   if (text.length > MAX_CONSENT_BODY) return 'O texto do termo é longo demais.';
+
+  // O texto fica congelado: um símbolo sem fonte impediria o PDF para sempre.
+  const symbols = unprintableCharacters(text);
+  if (symbols.length) return 'Remova os símbolos que o PDF não imprime: ' + symbols.join(' ');
 
   const missing = pendingPlaceholders(text);
   return missing.length ? 'Preencha antes de salvar: ' + missing.join(', ') : null;

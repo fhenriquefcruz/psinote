@@ -1,62 +1,108 @@
 # Entrada em produção
 
-**Um merge no `main` publica o site.** Conclua os passos 1 a 5 antes, nesta ordem.
+Roteiro para um **projeto Firebase novo**, com banco vazio. Os dados da versão antiga eram de teste, então nenhuma migração é necessária.
 
-## 1. Decidir sobre os dados atuais
+O site novo vai primeiro para o Firebase Hosting, em um endereço próprio. O site atual no GitHub Pages continua como está até o passo 8.
 
-- Se forem só testes, comece com um projeto Firebase novo. É o caminho mais simples e dispensa todas as migrações.
-- Se houver dado real, faça um backup e siga os guias `docs/MIGRATION_*.md` antes de publicar.
+Rode os comandos na pasta do projeto, na branch `feat/gestao-consultorio`. Troque `ID` pelo identificador do projeto, por exemplo `psinote-app`.
 
-## 2. Preparar o Firebase
-
-1. Ative o plano Blaze (exigido pelo Cloud Storage) e configure um alerta de orçamento.
-2. Ative Authentication (e-mail/senha e Google), Firestore e Storage. Prefira a região `southamerica-east1`.
-3. Autorize o domínio do site em Authentication > Settings > Authorized domains.
-
-## 3. Publicar regras e índices
+## 1. Criar o projeto
 
 ```bash
+npm ci
 npx firebase-tools login
-npx firebase-tools deploy --only firestore:rules,firestore:indexes,storage --project <id-do-projeto>
+npx firebase-tools projects:create ID --display-name PsiNote
 ```
 
-O deploy de Storage pede permissão para as regras consultarem o Firestore. Aceite; sem ela os arquivos ficam inacessíveis. Espere os índices ficarem com status "Enabled".
+O identificador é único no mundo e não muda depois.
 
-## 4. Configurar o administrador
+## 2. Ativar o plano Blaze
 
-O e-mail fixo no código foi removido. Entre uma vez no app com a sua conta e depois rode:
+No [console do Firebase](https://console.firebase.google.com), abra o projeto e faça o upgrade para o Blaze. Crie um alerta de orçamento na mesma tela.
+
+O Cloud Storage exige esse plano.
+
+## 3. Criar banco, login e arquivos
+
+```bash
+npx firebase-tools firestore:databases:create "(default)" --location southamerica-east1 --delete-protection ENABLED --point-in-time-recovery ENABLED --project ID
+npx firebase-tools firestore:backups:schedules:create --recurrence DAILY --retention 14d --project ID
+```
+
+O backup diário e a recuperação por ponto no tempo são cobrados conforme o uso.
+
+No console:
+
+1. **Authentication:** ative E-mail/senha e Google.
+2. **Storage:** clique em começar e escolha a região `southamerica-east1`.
+
+**A região não pode ser trocada depois.** São Paulo mantém os dados clínicos no Brasil, mas a cota gratuita de arquivos só vale em `us-central1`, `us-east1` e `us-west1`. Em São Paulo, o armazenamento é cobrado pelo uso.
+
+## 4. Publicar regras e índices
+
+```bash
+npx firebase-tools deploy --only firestore,storage --project ID
+```
+
+Aceite quando pedir permissão para as regras de Storage consultarem o Firestore. Sem ela, os arquivos ficam inacessíveis. Espere os índices ficarem com status "Enabled" no console.
+
+## 5. Conectar o app
+
+```bash
+npx firebase-tools apps:create WEB PsiNote --project ID
+npx firebase-tools apps:sdkconfig WEB --project ID
+```
+
+Copie `.env.example` para `.env` e preencha com os valores exibidos. O arquivo `.env` não vai para o Git.
+
+## 6. Publicar no Firebase Hosting
+
+```bash
+npm run build:hosting
+npx firebase-tools deploy --only hosting --project ID
+```
+
+O endereço é `https://ID.web.app`.
+
+## 7. Virar administrador e conferir
+
+Crie sua conta no site novo. Depois:
 
 ```bash
 npm install --no-save firebase-admin
 gcloud auth application-default login
-GOOGLE_CLOUD_PROJECT=<id-do-projeto> node scripts/admin-account.mjs grant-admin <seu-email>
+node scripts/admin-account.mjs ID grant-admin seu-email@exemplo.com
 ```
 
-O mesmo script bloqueia e desbloqueia contas (`block` e `unblock`).
+Sem o `gcloud` instalado, use o [Cloud Shell](https://shell.cloud.google.com): clone o repositório lá e rode só o primeiro e o último comando.
 
-## 5. Conferir os segredos do GitHub
+Saia, entre de novo e confira, com um paciente fictício:
 
-Em Settings > Secrets and variables > Actions, mantenha as seis variáveis `VITE_FIREBASE_*` apontando para o projeto certo. As `VITE_SUPABASE_*` não são mais usadas.
+- [ ] Login com e-mail e com Google.
+- [ ] Agendar, finalizar o registro, receber e registrar o recibo.
+- [ ] Emitir uma declaração, ver a prévia e abrir o PDF em Documentos.
+- [ ] Anexar um arquivo e abri-lo.
+- [ ] Criar um termo e registrar o aceite.
 
-## 6. Publicar
+## 8. Trocar o site antigo
 
-- **GitHub Pages:** faça o merge no `main`.
-- **Firebase Hosting (recomendado para uso real):** aplica os cabeçalhos de segurança de `firebase.json`, o que o GitHub Pages não permite.
+O merge no `main` publica no GitHub Pages. Antes, atualize os segredos do GitHub com os valores do projeto novo:
 
-  ```bash
-  npm run build:hosting
-  npx firebase-tools deploy --only hosting --project <id-do-projeto>
-  ```
+```bash
+gh secret set --env-file .env --repo fhenriquefcruz/psinote
+```
 
-  O build local lê as variáveis do arquivo `.env`.
+Autorize também `fhenriquefcruz.github.io` em Authentication > Settings > Authorized domains.
 
-## 7. Encerrar o Supabase antigo
+Para uso com pacientes reais, prefira o endereço do Firebase Hosting: ele aplica os cabeçalhos de segurança de `firebase.json`, o que o GitHub Pages não permite.
 
-Arquivos enviados pela versão antiga usavam link público. Antes de reativar o projeto `psinote` no Supabase, planeje tornar o bucket `documents` privado; depois migre ou apague os arquivos.
+## 9. Desligar o que é antigo
+
+Depois de conferir o site novo, apague o projeto Firebase antigo e o projeto `psinote` do Supabase. Os arquivos do Supabase usavam link público; não o reative sem necessidade.
 
 ## Antes de atender pacientes reais
 
-- [ ] Backup automático do Firestore ativo e uma restauração testada.
+- [ ] Uma restauração de backup testada.
 - [ ] Modelos de contrato, consentimento e documentos revisados por profissional e advogado.
 - [ ] Política de guarda e descarte de prontuário definida.
 - [ ] Política de privacidade e canal de atendimento ao titular publicados.

@@ -1,4 +1,5 @@
-import { todayKey } from '../utils/date.js';
+import { registrationNumber } from './people.js';
+import { longDatePtBr, todayKey } from '../utils/date.js';
 
 export const DOCUMENT_FAMILIES = {
   PSYCHOLOGICAL: 'psychological',
@@ -17,7 +18,7 @@ const declarationV1 = {
   family: DOCUMENT_FAMILIES.PSYCHOLOGICAL,
   type: 'declaration',
   label: 'Declaração',
-  title: 'DECLARAÇÃO',
+  title: 'Declaração',
   availability: DOCUMENT_AVAILABILITY.ENABLED,
   regulatoryBasis: [
     'Resolução CFP nº 06/2019',
@@ -108,7 +109,7 @@ const psychologicalReportV1 = {
   family: DOCUMENT_FAMILIES.PSYCHOLOGICAL,
   type: 'psychological_report',
   label: 'Relatório Psicológico',
-  title: 'RELATÓRIO PSICOLÓGICO',
+  title: 'Relatório psicológico',
   availability: DOCUMENT_AVAILABILITY.ENABLED,
   regulatoryBasis: [
     'Resolução CFP nº 06/2019',
@@ -305,30 +306,15 @@ export const validateDocumentValues = (template, values) => {
   };
 };
 
-const formatDate = (value) => {
-  if (!value) return '';
-  const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!match) return String(value);
-
-  const [, year, month, day] = match;
-  return day + '/' + month + '/' + year;
-};
-
-const professionalIdentification = (professional) => {
-  const crp = [professional?.crp, professional?.crpUf]
-    .filter(Boolean)
-    .join(' - ');
-
-  return {
-    name: professional?.name || 'Profissional não informado',
-    registration: crp || 'Registro profissional não informado'
-  };
-};
+const professionalIdentification = (professional) => ({
+  name: professional?.name || 'Profissional não informado',
+  registration: registrationNumber(professional) || 'Registro profissional não informado'
+});
 
 const renderDeclaration = ({ values, patient, professional }) => {
   const subjectName = patient?.name || 'Pessoa atendida';
   const subjectDocument = patient?.cpf
-    ? ', CPF ' + patient.cpf
+    ? ', CPF ' + patient.cpf + ','
     : '';
 
   let statement;
@@ -342,7 +328,7 @@ const renderDeclaration = ({ values, patient, professional }) => {
       subjectName
       + subjectDocument
       + ' encontra-se em acompanhamento psicológico desde '
-      + formatDate(values.followUpSince)
+      + longDatePtBr(values.followUpSince)
       + ', com frequência '
       + values.frequency
       + schedule
@@ -352,7 +338,7 @@ const renderDeclaration = ({ values, patient, professional }) => {
       subjectName
       + subjectDocument
       + ' compareceu a atendimento psicológico em '
-      + formatDate(values.serviceDate)
+      + longDatePtBr(values.serviceDate)
       + ', das '
       + values.startTime
       + ' às '
@@ -361,29 +347,23 @@ const renderDeclaration = ({ values, patient, professional }) => {
   }
 
   return {
-    title: 'DECLARAÇÃO',
+    title: 'Declaração',
     subtitle: null,
-    identification: [],
-    sections: [
-      {
-        heading: null,
-        paragraphs: [
-          'Finalidade: ' + values.purpose + '.',
-          'Destinatário: ' + values.recipient + '.',
-          statement
-        ]
-      }
+    identification: [
+      ['Destinatário', values.recipient],
+      ['Finalidade', values.purpose]
     ],
+    sections: [{ heading: null, paragraphs: ['Declaro que ' + statement] }],
     closing: {
       place: values.place,
-      issueDate: formatDate(values.issueDate),
+      issueDate: values.issueDate,
       professional: professionalIdentification(professional)
     }
   };
 };
 
 const renderPsychologicalReport = ({ values, patient, professional }) => ({
-  title: 'RELATÓRIO PSICOLÓGICO',
+  title: 'Relatório psicológico',
   subtitle: null,
   identification: [
     ['Pessoa atendida', patient?.name || 'Não informado'],
@@ -394,28 +374,28 @@ const renderPsychologicalReport = ({ values, patient, professional }) => ({
   ],
   sections: [
     {
-      heading: 'DESCRIÇÃO DA DEMANDA',
+      heading: 'Descrição da demanda',
       paragraphs: [values.demandDescription]
     },
     {
-      heading: 'PROCEDIMENTO',
+      heading: 'Procedimento',
       paragraphs: [values.procedure]
     },
     {
-      heading: 'ANÁLISE',
+      heading: 'Análise',
       paragraphs: [values.analysis]
     },
     {
-      heading: 'CONCLUSÃO',
+      heading: 'Conclusão',
       paragraphs: [values.conclusion]
     },
     ...(values.validity
-      ? [{ heading: 'VALIDADE', paragraphs: [values.validity] }]
+      ? [{ heading: 'Validade', paragraphs: [values.validity] }]
       : [])
   ],
   closing: {
     place: values.place,
-    issueDate: formatDate(values.issueDate),
+    issueDate: values.issueDate,
     professional: professionalIdentification(professional)
   }
 });

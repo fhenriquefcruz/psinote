@@ -211,6 +211,7 @@ type UserProfileRecord = {
   taxRegime?: 'pf' | 'pj' | string;
   defaultFeeCents?: number;
   pixKey?: string;
+  documentContact?: string;
   role?: string;
   blocked?: boolean;
   [key: string]: unknown;
@@ -250,10 +251,25 @@ type AdminAccountRecord = {
   [key: string]: unknown;
 };
 
-declare module 'jspdf' {
-  interface jsPDF {
-    lastAutoTable?: {
-      finalY: number;
-    };
-  }
-}
+type PageAtom = {
+  gap: number;
+  height: number;
+  keep?: boolean;
+  repeat?: PageAtom;
+  draw: (y: number) => void;
+};
+
+type PrintableDocument = {
+  title: string;
+  kicker?: string;
+  reference?: string;
+  letterhead: { name: string; detail: string; contact?: string };
+  facts?: any[];
+  blocks: any[];
+  closing?: {
+    placeAndDate?: string;
+    signatures?: { name: string; detail: string }[];
+  };
+  signable?: boolean;
+  footer?: string;
+};

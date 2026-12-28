@@ -41,6 +41,13 @@ export const toDateInputValue = (value) => {
 // adianta um dia à noite nos fusos brasileiros.
 export const todayKey = () => toDateInputValue(new Date());
 
+export const longDatePtBr = (value) =>
+  parseDateValue(value)?.toLocaleDateString('pt-BR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  }) || '';
+
 export const formatDatePtBr = (value, fallback = 'Não informado') => {
   const date = parseDateValue(value);
   return date ? date.toLocaleDateString('pt-BR') : fallback;

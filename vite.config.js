@@ -1,11 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// GitHub Pages publica em /psinote/. No Firebase Hosting, use VITE_BASE_PATH=/.
-const base = process.env.VITE_BASE_PATH || '/psinote/';
-
 export default defineConfig({
-  base,
+  // Endereço do GitHub Pages. O build:hosting troca por / no Firebase Hosting.
+  base: '/psinote/',
   plugins: [react()],
   server: {
     port: 3000,
