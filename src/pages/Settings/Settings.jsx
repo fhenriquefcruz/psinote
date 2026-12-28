@@ -154,9 +154,9 @@ export default function Settings() {
             <FileText size={16} /> Documentos
           </h3>
           <div className="field">
-            <label className="field-label" htmlFor="settings-contact">Contato no cabeçalho</label>
+            <label className="field-label" htmlFor="settings-contact">Contato no rodapé</label>
             <input id="settings-contact" name="documentContact" className="input" maxLength={160} value={formData.documentContact} onChange={handleChange} placeholder="Rua, número, cidade, telefone" />
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Aparece no alto dos PDFs, ao lado do seu nome e CRP. Vazio, não aparece.</span>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Aparece no pé de cada página dos PDFs. Vazio, não aparece.</span>
           </div>
         </div>
 

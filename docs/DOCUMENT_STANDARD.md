@@ -4,29 +4,32 @@ Todo PDF passa por `src/pdf/pdfEngine.js`. As telas nunca desenham PDF: elas mon
 
 ## Estrutura
 
-1. **Timbre:** nome, área, CRP e contato do profissional. O nome PsiNote não aparece no documento.
-2. **Título** e, nos documentos internos, o aviso de sigilo.
-3. **Quadro de identificação,** entre fios finos.
-4. **Texto,** com listas alinhadas e parágrafos separados.
-5. **Fecho:** local, data e assinatura.
-6. **Rodapé:** página e total. Documentos para assinar reservam rubrica da primeira à penúltima página, conforme a Resolução CFP 06/2019.
+1. **Timbre** centralizado: nome, área e CRP do profissional, com um fio curto. O nome PsiNote não aparece no documento.
+2. **Título** centralizado e, nos documentos internos, o aviso de sigilo.
+3. **Quadro de identificação** em duas colunas, com o rótulo sobre o valor. Valores longos ocupam a largura toda.
+4. **Texto** justificado. Listas têm recuo próprio e, nos termos, o nome de cada cláusula ganha destaque.
+5. **Fecho:** local e data à direita, assinatura ao centro. Com duas partes, as assinaturas ficam lado a lado.
+6. **Rodapé:** contato do profissional e, em documentos com mais de uma página, a numeração. Documentos para assinar reservam rubrica da primeira à penúltima página, conforme a Resolução CFP 06/2019.
 
 ## Medidas
 
 | Elemento | Fonte | Corpo |
 |---|---|---|
-| Título | Newsreader Medium | 22 pt |
+| Nome no timbre | Newsreader Medium | 17 pt |
+| Título | Newsreader Medium | 21 pt |
 | Seção | Newsreader Medium | 13,5 pt |
-| Texto | Newsreader Regular | 11,6 pt |
-| Rótulos | Inter SemiBold | 7,8 pt |
-| Rodapé | Inter Regular | 7,6 pt |
+| Texto | Newsreader Regular | 11,8 pt |
+| Rótulos e rodapé | Inter | 7,6 pt |
 
 A4, margens laterais de 28 mm. O verde `#176b62` aparece só no fio do timbre e nos títulos de seção.
 
-## Regras de paginação
+## Regras de composição
 
-- O título de uma seção nunca fica no fim da página.
-- Um parágrafo não deixa linha isolada.
+- As quebras de linha são escolhidas para o parágrafo inteiro, para manter os espaços parecidos e evitar palavra solta no fim.
+- `R$`, `CPF`, `CRP` e `nº` não se separam do número.
+- Documento curto distribui a sobra da página entre topo, texto e assinatura.
+- Se um ajuste pequeno de entrelinha poupa uma folha quase vazia, o documento usa a versão compacta. O corpo da letra não muda.
+- Título de seção nunca fica no fim da página, e parágrafo não deixa linha isolada.
 - A assinatura leva consigo as três últimas linhas do texto.
 - Tabelas repetem o cabeçalho na página seguinte.
 

@@ -33,21 +33,37 @@ export const psychologicalDocument = ({ model, template, professional }) => ({
   signable: true
 });
 
+// As partes abrem o termo como "Rótulo: valor". No PDF elas vão para o quadro de
+// identificação; o texto é o mesmo, só muda o lugar na página.
+const splitParties = (body) => {
+  const lines = String(body || '').split('\n');
+  const facts = [];
+  while (lines.length) {
+    const party = lines[0].match(/^(Profissional|Contratante|Pessoa atendida): (.+)$/);
+    if (!party && lines[0].trim()) break;
+    if (party) facts.push([party[1], party[2]]);
+    lines.shift();
+  }
+  return lines.length ? { facts, text: lines.join('\n') } : { facts: [], text: body };
+};
+
 /** @returns {PrintableDocument} */
 export const consentDocument = ({ consent, professional }) => {
   const accepted = ['accepted', 'revoked'].includes(consent.status);
+  const { facts, text } = splitParties(consent.body);
+  const terms = { type: 'text', text, clauses: true };
   const base = {
     title: consent.title,
     reference: consent.templateId + ' v' + consent.templateVersion,
     letterhead: letterheadFor(professional),
-    facts: []
+    facts
   };
 
   if (!accepted) {
     return {
       ...base,
       kicker: consent.status === 'canceled' ? 'Cancelado, sem validade' : '',
-      blocks: [{ type: 'text', text: consent.body }],
+      blocks: [terms],
       closing: {
         placeAndDate: 'Local e data: ______________________________________',
         signatures: [
@@ -64,7 +80,7 @@ export const consentDocument = ({ consent, professional }) => {
     ...base,
     kicker: consent.status === 'revoked' ? 'Revogado' : '',
     blocks: [
-      { type: 'text', text: consent.body },
+      terms,
       { type: 'heading', text: 'Registro do aceite' },
       {
         type: 'facts',

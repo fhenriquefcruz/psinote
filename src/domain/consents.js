@@ -45,7 +45,7 @@ Contratante: ${partyLine(patient)}
 
 4. Sigilo. As informações do atendimento são sigilosas, nos limites do Código de Ética Profissional do Psicólogo e da legislação.
 
-5. Encerramento. Qualquer das partes pode encerrar o atendimento, preferencialmente com uma sessão de fechamento.`
+5. Encerramento. Qualquer das partes pode encerrar o atendimento, de preferência com uma sessão de fechamento.`
   },
   {
     id: 'informed_consent',

@@ -256,6 +256,7 @@ type PageAtom = {
   height: number;
   keep?: boolean;
   repeat?: PageAtom;
+  stretch?: number;
   draw: (y: number) => void;
 };
 

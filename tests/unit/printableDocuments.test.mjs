@@ -107,15 +107,55 @@ describe('document standard', () => {
       const scale = 72 / 25.4;
 
       for (let page = 1; page <= pages; page += 1) {
-        const baselines = /** @type {any} */ (pdf.internal).pages[page]
-          .join('\n')
-          .match(/([\d.]+) Td/g)
-          .map((match) => 297 - Number.parseFloat(match) / scale)
-          .filter((y) => y < 280);
-        assert.ok(Math.max(...baselines) <= 267, count + ' parágrafos, página ' + page);
-        // Cabeçalho (2), linhas de texto (3), local e data, nome e registro.
-        if (page === pages) assert.ok(baselines.length >= 8, count + ' parágrafos');
+        const content = /** @type {any} */ (pdf.internal).pages[page].join('\n');
+        // Cada palavra é posicionada sozinha; aqui interessam as linhas distintas.
+        const baselines = [...new Set(content.match(/([\d.]+) Td/g).map((match) =>
+          (297 - Number.parseFloat(match) / scale).toFixed(1)))]
+          .map(Number)
+          .filter((y) => y < 274);
+        assert.ok(Math.max(...baselines) <= 265.5, count + ' parágrafos, página ' + page);
+        // Cabeçalho, três linhas de texto, local e data, nome e registro.
+        if (page === pages) assert.ok(baselines.length >= 7, count + ' parágrafos');
       }
     }
+  });
+
+  test('justified lines never cross the right margin', () => {
+    const pdf = renderPdf(report([
+      'Texto com valores R$ 180,00 e palavras extraordinariamente compridas, '
+        + 'preferencialmente institucionalizadas, para forçar espaços abertos. '.repeat(6)
+        + 'https://exemplo.test/' + 'endereco'.repeat(20)
+    ]), fonts);
+    const scale = 72 / 25.4;
+    const lefts = (/** @type {any} */ (pdf.internal)).pages[1].join('\n')
+      .match(/([\d.]+) [\d.]+ Td/g)
+      .map((match) => Number.parseFloat(match) / scale);
+    assert.ok(Math.min(...lefts) >= 27.9);
+    assert.ok(Math.max(...lefts) < 182);
+  });
+
+  test('a line never holds a single word in the middle of a paragraph', () => {
+    const pdf = renderPdf(consentDocument({
+      professional,
+      consent: {
+        ...consent,
+        body: '5. Encerramento. Qualquer das partes pode encerrar o atendimento, '
+          + 'preferencialmente com uma sessão de fechamento.'
+      }
+    }), fonts);
+    const rows = {};
+    for (const [, y] of (/** @type {any} */ (pdf.internal)).pages[1].join('\n').matchAll(/[\d.]+ ([\d.]+) Td/g)) {
+      rows[y] = (rows[y] || 0) + 1;
+    }
+    // Marcador e palavras da primeira linha do item.
+    assert.ok(Math.max(...Object.values(rows)) >= 9);
+  });
+
+  test('contract parties move to the identification grid without losing text', () => {
+    const body = 'Profissional: Paula, CRP 1\nContratante: Ana\n\n1. Serviço. Texto.';
+    const model = consentDocument({ consent: { ...consent, body }, professional });
+    assert.deepEqual(model.facts, [['Profissional', 'Paula, CRP 1'], ['Contratante', 'Ana']]);
+    assert.equal(model.blocks[0].text, '1. Serviço. Texto.');
+    assert.equal(consentDocument({ consent, professional }).blocks[0].text, consent.body);
   });
 });
