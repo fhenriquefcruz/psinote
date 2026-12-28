@@ -226,6 +226,27 @@
   font-size: 0.78rem;
 }
 
+.moneyStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.moneyStrip > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  color: var(--text-secondary);
+}
+
+.moneyStrip strong {
+  color: var(--text-primary);
+}
+
 @media (max-width: 1040px) {
   .commandGrid,
   .attentionGrid,

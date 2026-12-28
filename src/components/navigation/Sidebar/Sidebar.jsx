@@ -6,6 +6,7 @@ import {
   Edit,
   FileText,
   BarChart,
+  Wallet,
   Settings,
   LogOut,
   Shield
@@ -39,6 +40,7 @@ const navigationGroups = [
   {
     label: 'Gestão',
     items: [
+      { to: '/finance', icon: Wallet, label: 'Financeiro' },
       { to: '/settings', icon: Settings, label: 'Configurações' }
     ]
   }

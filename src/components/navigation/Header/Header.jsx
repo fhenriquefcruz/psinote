@@ -44,7 +44,7 @@ export default function Header({ onMenuClick }) {
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
         <ThemeToggle />
-        <span style={{ fontWeight: 500, color: 'var(--text-primary)', fontSize: '0.875rem' }}>
+        <span className="header-user" style={{ fontWeight: 500, color: 'var(--text-primary)', fontSize: '0.875rem' }}>
           {userProfile?.name || 'Usuário'}
         </span>
       </div>

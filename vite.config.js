@@ -1,12 +1,13 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 
 export default defineConfig({
+  // Endereço do GitHub Pages. O build:hosting troca por / no Firebase Hosting.
   base: '/psinote/',
   plugins: [react()],
   server: {
     port: 3000,
-    open: true
+    open: !process.env.CI
   },
   build: {
     outDir: 'dist',
@@ -20,4 +21,4 @@ export default defineConfig({
       }
     }
   }
-})
+});

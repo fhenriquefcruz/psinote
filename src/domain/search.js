@@ -49,6 +49,13 @@ export const SAFE_SEARCH_COMMANDS = [
     keywords: ['agenda', 'calendario', 'consulta']
   },
   {
+    id: 'finance',
+    label: 'Abrir financeiro',
+    description: 'Ver valores a receber, pagamentos e recibos',
+    route: '/finance',
+    keywords: ['financeiro', 'pagamento', 'cobranca', 'recibo', 'pix']
+  },
+  {
     id: 'new-document',
     label: 'Novo documento',
     description: 'Criar um rascunho de documento psicológico',

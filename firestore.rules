@@ -290,6 +290,7 @@ service cloud.firestore {
             'cancelReason',
             'rescheduledAt',
             'rescheduledToId',
+            'reminderOpenedAt',
             'updatedAt',
             'updatedBy'
           ])
@@ -676,6 +677,224 @@ service cloud.firestore {
         ]);
     }
 
+    function validBillingPreferences() {
+      return request.resource.data.get('taxRegime', 'pf') in ['pf', 'pj']
+        && request.resource.data.get('defaultFeeCents', 0) is int
+        && request.resource.data.get('defaultFeeCents', 0) >= 0
+        && request.resource.data.get('defaultFeeCents', 0) <= 10000000
+        && request.resource.data.get('pixKey', '') is string
+        && request.resource.data.get('pixKey', '').size() <= 140
+        && request.resource.data.get('documentContact', '') is string
+        && request.resource.data.get('documentContact', '').size() <= 160;
+    }
+
+    function isDateKey(value) {
+      return value is string && value.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    }
+
+    function validAmount(value) {
+      return value is int && value > 0 && value <= 10000000;
+    }
+
+    function chargeMatchesAppointment(chargeId) {
+      let appointmentId = request.resource.data.appointmentId;
+      let appointmentPath = /databases/$(database)/documents/appointments/$(appointmentId);
+
+      return (
+          appointmentId == null
+          && !chargeId.matches('appt_.*')
+        )
+        || (
+          appointmentId is string
+          && chargeId == 'appt_' + appointmentId
+          && get(appointmentPath).data.psychologistId == request.auth.uid
+          && get(appointmentPath).data.patientId == request.resource.data.patientId
+          && get(appointmentPath).data.status == 'done'
+        );
+    }
+
+    function validChargeCreate(chargeId) {
+      let data = request.resource.data;
+
+      return ownsIncomingRecord()
+        && data.keys().hasOnly([
+          'psychologistId',
+          'patientId',
+          'patientName',
+          'appointmentId',
+          'description',
+          'amountCents',
+          'serviceDate',
+          'dueDate',
+          'status',
+          'paidOn',
+          'paymentMethod',
+          'receiptStatus',
+          'receiptNumber',
+          'receiptIssuedOn',
+          'cancelReason',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && data.createdBy == request.auth.uid
+        && data.updatedBy == request.auth.uid
+        && data.patientId is string
+        && patientLinkBelongsToOwner(data.patientId)
+        && data.description is string
+        && data.description.size() <= 200
+        && validAmount(data.amountCents)
+        && isDateKey(data.serviceDate)
+        && isDateKey(data.dueDate)
+        && data.status == 'open'
+        && data.paidOn == null
+        && data.paymentMethod == null
+        && data.receiptStatus == 'pending'
+        && data.receiptIssuedOn == null
+        && chargeMatchesAppointment(chargeId);
+    }
+
+    // Cada transição só pode tocar nos próprios campos. Um pagamento com recibo
+    // emitido não volta a "em aberto" sem antes desfazer o recibo.
+    function validChargeTransition() {
+      let before = resource.data;
+      let next = request.resource.data;
+      let affected = next.diff(before).affectedKeys();
+
+      return (
+          before.status == 'open' && next.status == 'open'
+          && affected.hasOnly(['amountCents', 'dueDate', 'description', 'updatedAt', 'updatedBy'])
+          && validAmount(next.amountCents)
+          && isDateKey(next.dueDate)
+          && next.description is string
+          && next.description.size() <= 200
+        )
+        || (
+          before.status == 'open' && next.status == 'paid'
+          && affected.hasOnly(['status', 'paidOn', 'paymentMethod', 'updatedAt', 'updatedBy'])
+          && isDateKey(next.paidOn)
+          && next.paymentMethod in [
+            'pix', 'cash', 'credit_card', 'debit_card', 'bank_transfer', 'other'
+          ]
+        )
+        || (
+          before.status == 'open' && next.status == 'canceled'
+          && affected.hasOnly(['status', 'cancelReason', 'updatedAt', 'updatedBy'])
+          && next.cancelReason is string
+          && next.cancelReason.size() > 0
+          && next.cancelReason.size() <= 300
+        )
+        || (
+          before.status == 'canceled' && next.status == 'open'
+          && affected.hasOnly(['status', 'cancelReason', 'updatedAt', 'updatedBy'])
+        )
+        || (
+          before.status == 'paid' && next.status == 'open'
+          && before.receiptStatus != 'issued'
+          && affected.hasOnly([
+            'status', 'paidOn', 'paymentMethod', 'receiptStatus', 'updatedAt', 'updatedBy'
+          ])
+          && next.paidOn == null
+          && next.paymentMethod == null
+          && next.receiptStatus == 'pending'
+        )
+        || (
+          before.status == 'paid' && next.status == 'paid'
+          && affected.hasOnly([
+            'receiptStatus', 'receiptNumber', 'receiptIssuedOn', 'updatedAt', 'updatedBy'
+          ])
+          && next.receiptNumber is string
+          && next.receiptNumber.size() <= 80
+          && (
+            (next.receiptStatus == 'issued' && isDateKey(next.receiptIssuedOn))
+            || (
+              next.receiptStatus in ['pending', 'not_applicable']
+              && next.receiptIssuedOn == null
+            )
+          )
+        );
+    }
+
+    function validConsentCreate() {
+      let data = request.resource.data;
+
+      return ownsIncomingRecord()
+        && data.keys().hasOnly([
+          'psychologistId',
+          'patientId',
+          'patientName',
+          'templateId',
+          'templateVersion',
+          'title',
+          'body',
+          'bodyHash',
+          'status',
+          'acceptedAt',
+          'acceptedOn',
+          'acceptedByName',
+          'acceptedByRole',
+          'acceptanceMethod',
+          'closedAt',
+          'closeReason',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && data.createdBy == request.auth.uid
+        && data.updatedBy == request.auth.uid
+        && data.patientId is string
+        && patientLinkBelongsToOwner(data.patientId)
+        && data.templateId is string
+        && data.templateVersion is int
+        && data.title is string
+        && data.body is string
+        && data.body.size() > 0
+        && data.body.size() <= 20000
+        && data.bodyHash is string
+        && data.bodyHash.size() == 64
+        && data.status == 'pending'
+        && data.acceptedAt == null
+        && data.closedAt == null;
+    }
+
+    // O texto e a identidade do termo são imutáveis; o horário do aceite é o do
+    // servidor.
+    function validConsentTransition() {
+      let before = resource.data;
+      let next = request.resource.data;
+      let affected = next.diff(before).affectedKeys();
+
+      return (
+          before.status == 'pending' && next.status == 'accepted'
+          && affected.hasOnly([
+            'status', 'acceptedAt', 'acceptedOn', 'acceptedByName', 'acceptedByRole',
+            'acceptanceMethod', 'updatedAt', 'updatedBy'
+          ])
+          && next.acceptedAt == request.time
+          && isDateKey(next.acceptedOn)
+          && next.acceptedByName is string
+          && next.acceptedByName.size() > 0
+          && next.acceptedByName.size() <= 160
+          && next.acceptedByRole in ['patient', 'guardian']
+          && next.acceptanceMethod in ['on_screen', 'signed_paper', 'external_signature']
+        )
+        || (
+          (
+            (before.status == 'pending' && next.status == 'canceled')
+            || (before.status == 'accepted' && next.status == 'revoked')
+          )
+          && affected.hasOnly([
+            'status', 'closedAt', 'closeReason', 'updatedAt', 'updatedBy'
+          ])
+          && next.closedAt == request.time
+          && next.closeReason is string
+          && next.closeReason.size() > 0
+          && next.closeReason.size() <= 300
+        );
+    }
+
     match /users/{userId} {
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
 
@@ -692,8 +911,13 @@ service cloud.firestore {
           'photoURL',
           'crp',
           'crpUf',
+          'taxRegime',
+          'defaultFeeCents',
+          'pixKey',
+          'documentContact',
           'updatedAt'
-        ]);
+        ])
+        && validBillingPreferences();
 
       allow delete: if false;
     }
@@ -738,6 +962,24 @@ service cloud.firestore {
       allow create: if validDocumentCreate(recordId);
       allow read: if ownsExistingRecord();
       allow update, delete: if false;
+    }
+
+    match /charges/{recordId} {
+      allow create: if validChargeCreate(recordId);
+      allow read: if ownsExistingRecord();
+      allow update: if ownsExistingRecord()
+        && request.resource.data.updatedBy == request.auth.uid
+        && validChargeTransition();
+      allow delete: if false;
+    }
+
+    match /consents/{recordId} {
+      allow create: if validConsentCreate();
+      allow read: if ownsExistingRecord();
+      allow update: if ownsExistingRecord()
+        && request.resource.data.updatedBy == request.auth.uid
+        && validConsentTransition();
+      allow delete: if false;
     }
 
     match /search_entries/{recordId} {

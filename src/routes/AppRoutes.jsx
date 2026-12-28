@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import MainLayout from '../layouts/MainLayout/MainLayout';
@@ -8,31 +9,36 @@ import Login from '../pages/Login/Login';
 import Register from '../pages/Register/Register';
 import ForgotPassword from '../pages/ForgotPassword/ForgotPassword';
 
-// Páginas privadas
-import Dashboard from '../pages/Dashboard/Dashboard';
-import Patients from '../pages/Patients/Patients';
-import PatientProfile from '../pages/Patients/PatientProfile';
-import PatientForm from '../pages/Patients/PatientForm';
-import Sessions from '../pages/Sessions/Sessions';
-import SessionWorkspace from '../pages/Sessions/SessionWorkspace';
-import Agenda from '../pages/Agenda/Agenda';
-import Documents from '../pages/Documents/Documents';
-import Reports from '../pages/Reports/Reports';
-import Settings from '../pages/Settings/Settings';
-import Admin from '../pages/Admin/Admin';
+// Páginas privadas, carregadas sob demanda
+const Dashboard = lazy(() => import('../pages/Dashboard/Dashboard'));
+const Patients = lazy(() => import('../pages/Patients/Patients'));
+const PatientProfile = lazy(() => import('../pages/Patients/PatientProfile'));
+const PatientForm = lazy(() => import('../pages/Patients/PatientForm'));
+const Sessions = lazy(() => import('../pages/Sessions/Sessions'));
+const SessionWorkspace = lazy(() => import('../pages/Sessions/SessionWorkspace'));
+const Agenda = lazy(() => import('../pages/Agenda/Agenda'));
+const Finance = lazy(() => import('../pages/Finance/Finance'));
+const Documents = lazy(() => import('../pages/Documents/Documents'));
+const DocumentGeneratorPage = lazy(() => import('../pages/Documents/DocumentGeneratorPage'));
+const Reports = lazy(() => import('../pages/Reports/Reports'));
+const Settings = lazy(() => import('../pages/Settings/Settings'));
+const Admin = lazy(() => import('../pages/Admin/Admin'));
 
-// ⬇️ Importe o DocumentGeneratorPage
-import DocumentGeneratorPage from '../pages/Documents/DocumentGeneratorPage';
+const BASENAME = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+
+const Loading = () => (
+  <div style={{ textAlign: 'center', padding: '3rem' }}>Carregando...</div>
+);
 
 const PrivateRoute = ({ children }) => {
   const { user, loading } = useAuth();
-  if (loading) return <div style={{ textAlign: 'center', padding: '3rem' }}>Carregando...</div>;
+  if (loading) return <Loading />;
   return user ? children : <Navigate to="/login" />;
 };
 
 const AdminRoute = ({ children }) => {
   const { user, loading, isAdmin } = useAuth();
-  if (loading) return <div style={{ textAlign: 'center', padding: '3rem' }}>Carregando...</div>;
+  if (loading) return <Loading />;
   if (!user) return <Navigate to="/login" />;
   if (!isAdmin) return <Navigate to="/dashboard" />;
   return children;
@@ -40,7 +46,7 @@ const AdminRoute = ({ children }) => {
 
 export default function AppRoutes() {
   return (
-    <BrowserRouter basename="/psinote">
+    <BrowserRouter basename={BASENAME}>
       <Routes>
         {/* Rotas públicas */}
         <Route element={<AuthLayout />}>
@@ -61,12 +67,14 @@ export default function AppRoutes() {
           <Route path="/sessions/new" element={<SessionWorkspace />} />
           <Route path="/sessions/:id" element={<SessionWorkspace />} />
           <Route path="/agenda" element={<Agenda />} />
+          <Route path="/finance" element={<Finance />} />
           <Route path="/documents" element={<Documents />} />
           <Route path="/documents/generate" element={<DocumentGeneratorPage />} />
           <Route path="/documents/generate/:patientId" element={<DocumentGeneratorPage />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       </Routes>
     </BrowserRouter>

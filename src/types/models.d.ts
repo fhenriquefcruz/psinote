@@ -40,6 +40,57 @@ type PatientRecord = {
   updatedBy?: string;
   archivedAt?: TimestampLike;
   deletedAt?: TimestampLike;
+  guardian?: GuardianRecord | null;
+  feeCents?: number | null;
+  [key: string]: unknown;
+};
+
+type GuardianRecord = {
+  name?: string;
+  relationship?: string;
+  cpf?: string;
+  phone?: string;
+};
+
+type ChargeRecord = {
+  id: string;
+  psychologistId?: string;
+  patientId?: string;
+  patientName?: string;
+  appointmentId?: string | null;
+  description?: string;
+  amountCents?: number;
+  serviceDate?: string;
+  dueDate?: string;
+  status?: 'open' | 'paid' | 'canceled' | string;
+  paidOn?: string | null;
+  paymentMethod?: string | null;
+  receiptStatus?: 'pending' | 'issued' | 'not_applicable' | string;
+  receiptNumber?: string;
+  receiptIssuedOn?: string | null;
+  cancelReason?: string;
+  [key: string]: unknown;
+};
+
+type ConsentRecord = {
+  id: string;
+  psychologistId?: string;
+  patientId?: string;
+  patientName?: string;
+  templateId?: string;
+  templateVersion?: number;
+  title?: string;
+  body?: string;
+  bodyHash?: string;
+  status?: 'pending' | 'accepted' | 'canceled' | 'revoked' | string;
+  acceptedAt?: TimestampLike;
+  acceptedOn?: string | null;
+  acceptedByName?: string;
+  acceptedByRole?: 'patient' | 'guardian' | null;
+  acceptanceMethod?: string | null;
+  closedAt?: TimestampLike;
+  closeReason?: string;
+  createdAt?: TimestampLike;
   [key: string]: unknown;
 };
 
@@ -157,6 +208,10 @@ type UserProfileRecord = {
   photoURL?: string;
   crp?: string;
   crpUf?: string;
+  taxRegime?: 'pf' | 'pj' | string;
+  defaultFeeCents?: number;
+  pixKey?: string;
+  documentContact?: string;
   role?: string;
   blocked?: boolean;
   [key: string]: unknown;
@@ -196,10 +251,26 @@ type AdminAccountRecord = {
   [key: string]: unknown;
 };
 
-declare module 'jspdf' {
-  interface jsPDF {
-    lastAutoTable?: {
-      finalY: number;
-    };
-  }
-}
+type PageAtom = {
+  gap: number;
+  height: number;
+  keep?: boolean;
+  repeat?: PageAtom;
+  stretch?: number;
+  draw: (y: number) => void;
+};
+
+type PrintableDocument = {
+  title: string;
+  kicker?: string;
+  reference?: string;
+  letterhead: { name: string; detail: string; contact?: string };
+  facts?: any[];
+  blocks: any[];
+  closing?: {
+    placeAndDate?: string;
+    signatures?: { name: string; detail: string }[];
+  };
+  signable?: boolean;
+  footer?: string;
+};

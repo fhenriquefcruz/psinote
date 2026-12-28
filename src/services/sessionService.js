@@ -81,17 +81,14 @@ const persistVersionedUpdate = async (
     const nextVersion = createVersion ? currentVersion + 1 : currentVersion;
     const nextRevision = currentRevision + 1;
 
-    let versionRef = null;
-    let versionSnapshot = null;
-
-    if (createVersion) {
-      versionRef = doc(
-        db,
-        VERSION_COLLECTION,
-        sessionId + '_v' + currentVersion
-      );
-      versionSnapshot = await transaction.get(versionRef);
-    }
+    // Não ler a versão antes de gravar: as regras negam a leitura de um
+    // documento que ainda não existe. A transação já garante que cada número de
+    // versão é gravado uma única vez, e as regras impedem sobrescrita.
+    const versionRef = doc(
+      db,
+      VERSION_COLLECTION,
+      sessionId + '_v' + currentVersion
+    );
 
     const updateData = {
       ...data,
@@ -102,7 +99,7 @@ const persistVersionedUpdate = async (
       revision: nextRevision
     };
 
-    if (createVersion && !versionSnapshot.exists()) {
+    if (createVersion) {
       transaction.set(versionRef, {
         psychologistId,
         patientId: currentData.patientId,

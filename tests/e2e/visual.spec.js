@@ -4,6 +4,10 @@ import { registerSyntheticUser } from './helpers/auth.js';
 import { VISUAL_BASELINES } from './visual-baselines.js';
 
 const stabilizeVisualEnvironment = async (page) => {
+  // A saudação muda com a hora; a imagem de referência foi revisada pela manhã.
+  await page.addInitScript(() => {
+    Date.prototype.getHours = () => 9;
+  });
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
   await page.emulateMedia({
     colorScheme: 'light',
@@ -68,7 +72,7 @@ test('daily command center visual baseline', async ({ page }, testInfo) => {
   }
 
   await expect(
-    page.getByRole('heading', { name: /Bom dia|Visão do dia/i })
+    page.getByRole('heading', { name: /Bom dia|Boa tarde|Boa noite|Visão do dia/i })
   ).toBeVisible();
 
   await expectReviewedVisual(

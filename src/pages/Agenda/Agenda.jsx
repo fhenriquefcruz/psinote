@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
+  MessageCircle,
   Plus,
   Repeat,
   Video,
@@ -16,10 +17,15 @@ import { useAuth } from '../../hooks/useAuth';
 import {
   createAppointmentSeries,
   getAppointments,
+  markReminderOpened,
   rescheduleAppointment,
   updateAppointmentStatus
 } from '../../services/appointmentService';
+import { billCompletedAppointment } from '../../services/billingService';
 import { getPatients } from '../../services/patientService';
+import { formatCents } from '../../domain/money';
+import { contactFor } from '../../domain/people';
+import { reminderMessage, whatsAppUrl } from '../../domain/whatsapp';
 import {
   addDays,
   agendaRange,
@@ -67,7 +73,7 @@ const sortAppointments = (items) =>
   });
 
 export default function Agenda() {
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const [view, setView] = useState('week');
   const [cursor, setCursor] = useState(new Date());
   const [appointments, setAppointments] = useState([]);
@@ -82,6 +88,7 @@ export default function Agenda() {
   const [rescheduleTarget, setRescheduleTarget] = useState(null);
   const [rescheduleForm, setRescheduleForm] = useState({ date: '', time: '' });
   const [saving, setSaving] = useState(false);
+  const [tomorrowList, setTomorrowList] = useState(null);
 
   const range = useMemo(() => agendaRange(view, cursor), [view, cursor]);
 
@@ -191,10 +198,69 @@ export default function Agenda() {
 
     try {
       await updateAppointmentStatus(appointment.id, user.uid, status);
-      toast.success('Status atualizado.');
-      await loadAppointments();
     } catch (error) {
       toast.error(error.message);
+      return;
+    }
+
+    if (status === 'done') {
+      await billAppointment(appointment);
+    } else {
+      toast.success('Status atualizado.');
+    }
+    await loadAppointments();
+  };
+
+  // O atendimento já foi concluído: uma falha aqui não pode desfazê-lo.
+  const billAppointment = async (appointment) => {
+    try {
+      const amountCents = await billCompletedAppointment(
+        user.uid,
+        appointment,
+        userProfile,
+        patients.find((item) => item.id === appointment.patientId)
+      );
+      toast.success(
+        amountCents
+          ? 'Atendimento realizado. Cobrança de ' + formatCents(amountCents) + ' criada.'
+          : 'Atendimento realizado.'
+      );
+    } catch {
+      toast.warning('Atendimento realizado, mas sem cobrança. Gere em Financeiro > Sem cobrança.');
+    }
+  };
+
+  const reminderUrl = (appointment) => {
+    const patient = patients.find((item) => item.id === appointment.patientId);
+    if (!patient) return null;
+    return whatsAppUrl(
+      contactFor(patient).phone,
+      reminderMessage({ appointment, patient, professionalName: userProfile?.name })
+    );
+  };
+
+  const reminderOpened = async (appointment) => {
+    try {
+      await markReminderOpened(appointment.id, user.uid);
+      const reminderOpenedAt = new Date();
+      const mark = (items) =>
+        items?.map((item) => (item.id === appointment.id ? { ...item, reminderOpenedAt } : item));
+      setAppointments(mark);
+      setTomorrowList((current) => (current ? mark(current) : current));
+    } catch {
+      toast.warning('A mensagem foi aberta, mas o lembrete não ficou marcado.');
+    }
+  };
+
+  const openTomorrow = async () => {
+    const tomorrow = dateKey(addDays(new Date(), 1));
+    try {
+      const list = await getAppointments(user.uid, tomorrow, tomorrow);
+      setTomorrowList(
+        sortAppointments(list).filter((item) => ['scheduled', 'confirmed'].includes(item.status))
+      );
+    } catch {
+      toast.error('Não foi possível carregar os atendimentos de amanhã.');
     }
   };
 
@@ -260,7 +326,9 @@ export default function Agenda() {
 
   const appointmentActions = {
     changeStatus,
-    openReschedule
+    openReschedule,
+    reminderUrl,
+    reminderOpened
   };
 
   return (
@@ -274,14 +342,20 @@ export default function Agenda() {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="button button-primary"
-          onClick={() => openCreate(cursor)}
-        >
-          <Plus size={18} aria-hidden="true" />
-          Novo agendamento
-        </button>
+        <div className={'cluster ' + styles.headerActions}>
+          <button type="button" className="button button-secondary" onClick={openTomorrow}>
+            <MessageCircle size={18} aria-hidden="true" />
+            Lembretes de amanhã
+          </button>
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={() => openCreate(cursor)}
+          >
+            <Plus size={18} aria-hidden="true" />
+            Novo agendamento
+          </button>
+        </div>
       </header>
 
       <section className={'surface ' + styles.toolbar} aria-label="Controles da agenda">
@@ -382,6 +456,35 @@ export default function Agenda() {
           onSubmit={handleCreate}
           saving={saving}
         />
+      )}
+
+      {tomorrowList && (
+        <Dialog title="Lembretes de amanhã" onClose={() => setTomorrowList(null)}>
+          <div className={styles.dialogForm}>
+            <p>
+              Cada botão abre o WhatsApp com a mensagem pronta. O envio é feito por você, no próprio WhatsApp.
+            </p>
+            {tomorrowList.length === 0 ? (
+              <div className="empty-state">Nenhum atendimento marcado para amanhã.</div>
+            ) : (
+              tomorrowList.map((appointment) => (
+                <div key={appointment.id} className={styles.reminderRow}>
+                  <div>
+                    <strong>{appointment.time} {appointment.patientName}</strong>
+                    <span>
+                      {appointment.status === 'confirmed'
+                        ? 'Já confirmado'
+                        : appointment.reminderOpenedAt
+                          ? 'Lembrete aberto'
+                          : 'Aguardando lembrete'}
+                    </span>
+                  </div>
+                  <ReminderLink appointment={appointment} actions={appointmentActions} />
+                </div>
+              ))
+            )}
+          </div>
+        </Dialog>
       )}
 
       {cancelTarget && (
@@ -780,6 +883,10 @@ function AppointmentCard({ appointment, actions, compact = false }) {
           </button>
         )}
 
+        {!compact && appointment.status === 'scheduled' && (
+          <ReminderLink appointment={appointment} actions={actions} />
+        )}
+
         {isOpen && (
           <>
             <button
@@ -834,6 +941,24 @@ function AppointmentCard({ appointment, actions, compact = false }) {
         )}
       </div>
     </article>
+  );
+}
+
+function ReminderLink({ appointment, actions }) {
+  const url = actions.reminderUrl(appointment);
+  if (!url) return <span className={styles.noPhone}>Sem WhatsApp válido</span>;
+
+  return (
+    <a
+      className="button button-ghost"
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={() => actions.reminderOpened(appointment)}
+    >
+      <MessageCircle size={15} aria-hidden="true" />
+      {appointment.reminderOpenedAt ? 'Lembrar de novo' : 'Lembrar'}
+    </a>
   );
 }
 

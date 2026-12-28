@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   Archive,
@@ -23,7 +23,13 @@ import {
   getDocumentAccessUrl
 } from '../../services/documentService';
 import { getAppointmentsByPatient } from '../../services/appointmentService';
-import { parseDateValue, formatDatePtBr } from '../../utils/date';
+import ChargeList from '../../components/finance/ChargeList';
+import { ChargeFormDialog } from '../../components/finance/ChargeDialogs';
+import ConsentPanel from '../../components/consents/ConsentPanel';
+import { getChargesByPatient } from '../../services/chargeService';
+import { hasGuardian } from '../../domain/people';
+import { formatCents } from '../../domain/money';
+import { parseDateValue, formatDatePtBr, startOfLocalDay } from '../../utils/date';
 import styles from './PatientProfile.module.css';
 
 const formatFollowUpDuration = (createdAt) => {
@@ -65,7 +71,7 @@ const appointmentStatusLabel = {
 
 export default function PatientProfile() {
   const { id } = useParams();
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
 
   const [patient, setPatient] = useState(null);
   const [sessions, setSessions] = useState([]);
@@ -115,14 +121,14 @@ export default function PatientProfile() {
   const lastSession = finalizedSessions[0] || sessions[0] || null;
 
   const nextAppointment = useMemo(() => {
-    const now = new Date();
+    const today = startOfLocalDay();
 
     return [...appointments]
       .filter((appointment) => {
         const date = parseDateValue(appointment.date);
         return (
           date &&
-          date >= now &&
+          date >= today &&
           ['scheduled', 'confirmed'].includes(appointment.status)
         );
       })
@@ -274,7 +280,9 @@ export default function PatientProfile() {
     ['anamnesis', 'Anamnese'],
     ['timeline', 'Linha do tempo'],
     ['sessions', 'Sessões (' + sessions.length + ')'],
-    ['documents', 'Documentos (' + documents.length + ')']
+    ['documents', 'Documentos (' + documents.length + ')'],
+    ['finance', 'Financeiro'],
+    ['consents', 'Termos']
   ];
 
   return (
@@ -373,6 +381,14 @@ export default function PatientProfile() {
           documents={documents}
           onOpenDocument={openDocument}
         />
+      )}
+
+      {activeTab === 'finance' && (
+        <FinancePanel user={user} profile={userProfile} patient={patient} />
+      )}
+
+      {activeTab === 'consents' && (
+        <ConsentPanel user={user} profile={userProfile} patient={patient} />
       )}
     </main>
   );
@@ -500,13 +516,30 @@ function Registration({ patient }) {
     ['WhatsApp', patient.whatsapp || patient.phone],
     ['E-mail', patient.email],
     ['CPF', patient.cpf],
-    ['Data de nascimento', patient.birthDate],
+    ['Data de nascimento', formatDatePtBr(patient.birthDate)],
     ['Gênero', patient.gender],
     ['Estado civil', patient.maritalStatus],
     ['Profissão', patient.profession],
     ['Contato de emergência', patient.emergencyContact],
     ['Endereço', patient.address],
-    ['Observações administrativas', patient.observations]
+    ['Observações administrativas', patient.observations],
+    [
+      'Valor da sessão',
+      Number.isInteger(patient.feeCents)
+        ? patient.feeCents === 0 ? 'Sem cobrança' : formatCents(patient.feeCents)
+        : 'Valor padrão'
+    ],
+    ...(hasGuardian(patient)
+      ? [
+          [
+            'Responsável legal',
+            patient.guardian.name
+              + (patient.guardian.relationship ? ' (' + patient.guardian.relationship + ')' : '')
+          ],
+          ['WhatsApp do responsável', patient.guardian.phone],
+          ['CPF do responsável', patient.guardian.cpf]
+        ]
+      : [])
   ];
 
   return (
@@ -672,6 +705,68 @@ function SessionsPanel({ patient, sessions }) {
           ))
         )}
       </div>
+    </section>
+  );
+}
+
+function FinancePanel({ user, profile, patient }) {
+  const [charges, setCharges] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setCharges(await getChargesByPatient(user.uid, patient.id));
+    } catch {
+      toast.error('Não foi possível carregar o financeiro do paciente.');
+    } finally {
+      setLoading(false);
+    }
+  }, [patient.id, user.uid]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  return (
+    <section className="surface">
+      <div className="surface-header">
+        <div>
+          <div className="section-kicker">Gestão</div>
+          <h2 className="section-title">Financeiro</h2>
+        </div>
+        <button type="button" className="button button-primary" onClick={() => setCreating(true)}>
+          <Plus size={17} aria-hidden="true" />
+          Nova cobrança
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="empty-state">Carregando...</div>
+      ) : (
+        <ChargeList
+          user={user}
+          profile={profile}
+          patients={[patient]}
+          charges={charges}
+          onChanged={load}
+          emptyText="Nenhuma cobrança para este paciente."
+          hidePatient
+        />
+      )}
+
+      {creating && (
+        <ChargeFormDialog
+          user={user}
+          profile={profile}
+          patients={[patient]}
+          onClose={() => setCreating(false)}
+          onDone={async () => {
+            setCreating(false);
+            await load();
+          }}
+        />
+      )}
     </section>
   );
 }
